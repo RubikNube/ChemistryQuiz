@@ -39,7 +39,10 @@ Die Ablenkantworten stammen aus derselben Elementauswahl. Standard: erste 20
 Elemente, zehn Fragen. Außerdem sind die ersten 36, alle 118 und sechs
 Familienfilter verfügbar. Wasserstoff gehört nicht zum Alkalimetallfilter.
 Fragenanzahl: 5, 10, 15, 20 oder alle, soweit der Pool dies erlaubt.
-Ein Element wiederholt sich innerhalb einer normalen Runde nicht.
+Ein Element wiederholt sich innerhalb einer normalen Runde nicht. Auf dem Desktop
+bleibt die Frage in einer angehefteten linken Spalte sichtbar, während du durch
+das Periodensystem scrollst. Bei wenig Fensterhöhe lässt sich die linke Spalte
+unabhängig scrollen.
 
 Nur die erste gültige Antwort zählt. Rückmeldung nennt Name, Symbol und Ordnungszahl;
 anschließend kann die Tabelle erkundet werden. **Weiter** zeigt die nächste Frage,
@@ -101,10 +104,15 @@ WorldQuiz-Daten bleiben unverändert; es gibt keine Übernahme oder Synchronisie
 Nach dem ersten vollständigen Laden über HTTPS oder localhost speichert ein
 Service Worker alle App-Dateien inklusive Elementdaten. Externe Wikipedia- und
 Quellenlinks benötigen Internet. Unterstützende Browser bieten **App installieren**;
-andere können eine eigene Installation über ihr Menü anbieten.
+andere können eine eigene Installation über ihr Menü anbieten. In einer bereits
+als App geöffneten Ansicht bleibt der Installationsknopf verborgen.
+Auf iOS im Teilen-Menü **Zum Home-Bildschirm** wählen.
+Direktes Öffnen per `file://` oder Ausliefern von `src/` unterstützt die
+Offlineinstallation nicht; immer den gebauten Inhalt von `dist/` verwenden.
 
-Jeder Build erhält einen Inhalts-Hash. Eine neue Version wartet, bis du
-**Update laden** auswählst; während einer Runde wird das Update zurückgestellt.
+Jeder Build erhält einen Inhalts-Hash. Eine neue Version wartet, bis alle
+App-Fenster und Browser-Tabs der App geschlossen sind. Beim nächsten Öffnen wird
+sie aktiv; laufende Runden werden nicht durch Updates unterbrochen.
 Alte Caches dieser App und dieses Pfades werden erst bei Aktivierung der neuen
 Version gelöscht. Andere Anwendungen bleiben erhalten. Offline funktionieren
 Quiz, Fortschritt, Fehler und Wiederholungen weiterhin.
@@ -134,6 +142,14 @@ enthaltene WebSocket-API; es sind keine Test-Abhängigkeiten erforderlich.
 Er prüft die drei Quizmodi, Antworten ohne verratende Beschriftungen, Ergebnisse,
 Fehlerübungen, Tastatur, mobile Darstellung, gespeicherten Fortschritt und Offline-Reload.
 Screenshots werden im System-Temporärverzeichnis gespeichert.
+
+`npm run test:pwa -- http://127.0.0.1:9224` startet zusätzlich einen temporären
+lokalen Server für `dist/` und prüft Manifest, vollständigen Offline-Cache,
+Offline-Start und gespeicherte Antworten unter `/` und `/ChemistryQuiz/`.
+Der Test simuliert außerdem ein Update während einer Runde und prüft die
+Aktivierung nach Schließen aller App-Fenster sowie die Trennung der Caches.
+Dafür denselben separaten Chromium-Prozess verwenden; ein zusätzlicher Server
+ist für diesen Test nicht nötig.
 
 Elemente und eigene Lerntexte stehen in `src/elements.js`; Daten werden nicht zur
 Laufzeit aus dem Internet abgerufen. Änderungen gegen die verlinkten fachlichen

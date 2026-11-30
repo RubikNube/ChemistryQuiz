@@ -43,7 +43,3 @@ self.addEventListener("fetch", event => {
     return await cache.match(key) || fetch(event.request);
   })());
 });
-
-self.addEventListener("message", event => {
-  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
-});

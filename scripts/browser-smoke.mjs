@@ -89,6 +89,19 @@ try {
     await click('#start');
     const first = await target(topic);
     if (topic === 'find') {
+      for (const [width, height] of [[1440, 900], [900, 600]]) {
+        await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        await evaluate(`document.getElementById('questionBar').scrollIntoView({block:'nearest'});window.scrollTo(0,document.documentElement.scrollHeight)`);
+        await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
+        assert.equal(await evaluate(`(()=>{
+          const q=document.getElementById('questionBar').getBoundingClientRect();
+          const table=document.getElementById('tableSection').getBoundingClientRect();
+          return q.top>=0 && q.bottom<=innerHeight && q.right<=table.left;
+        })()`), true, `desktop question stays visible to the left after scrolling at ${width}x${height}`);
+      }
+      await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    }
+    if (topic === 'find') {
       assert.equal(await evaluate(`[...document.querySelectorAll('.elementLabel')].every(e=>e.textContent==='')`), true);
       assert.equal(await evaluate(`document.querySelector('.element[data-number="${first}"]').getAttribute('aria-label').includes(${JSON.stringify(ELEMENTS[first - 1].name)})`), false);
     } else {
@@ -96,6 +109,14 @@ try {
       assert.equal(await evaluate(`document.querySelectorAll('#choices button').length`), 4);
     }
     await answer(topic, false);
+    if (topic === 'find') {
+      await evaluate(`window.scrollTo(0,document.documentElement.scrollHeight)`);
+      await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
+      assert.equal(await evaluate(`(()=>{const q=document.getElementById('questionBar').getBoundingClientRect();return q.top>=0&&q.bottom<=innerHeight})()`), true, 'desktop feedback and question stay visible after answering: '+JSON.stringify(await evaluate(`(()=>{const q=document.getElementById('questionBar'),s=document.querySelector('.sidebar');return {question:q.getBoundingClientRect().toJSON(),sidebar:s.getBoundingClientRect().toJSON(),scroll:s.scrollTop,height:innerHeight}})()`)));
+      const screenshot = await cdp('Page.captureScreenshot', { format: 'png' });
+      await writeFile(join(tmpdir(), 'chemistryquiz-desktop-question.png'), Buffer.from(screenshot.data, 'base64'));
+      await cdp('Emulation.setDeviceMetricsOverride', { width: 320, height: 1000, deviceScaleFactor: 1, mobile: true });
+    }
     const before = await attempts();
     await click(`.element[data-number="${first}"]`);
     assert.equal(await attempts(), before, 'exploration after answering does not rescore');
@@ -142,7 +163,6 @@ try {
   assert.equal(await evaluate(`document.getElementById('questionCount').textContent`), 'Frage 1 / 5', 'opening progress stops auto advance');
   await click('#closeProgress'); await click('#next'); await answer('symbol');
   await wait(`document.getElementById('questionCount').textContent==='Frage 3 / 5'`);
-  assert.equal(await evaluate(`window.dispatchEvent(new CustomEvent('chemistryquiz:update-request',{cancelable:true}))`), false, 'updates are deferred during a round');
   await click('#autoNext');
   await choose('pool', 'noble');
   assert.equal(await evaluate(`document.getElementById('quizStats').hidden`), true, 'pool change ends the current round');

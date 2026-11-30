@@ -19,7 +19,7 @@
     <div><h1><img src="atom.svg" width="52" height="52" alt="">ChemistryQuiz</h1><p class="subtitle">118 Elemente. Eine Welt voller Entdeckungen.</p></div>
     <div class="headerTools"><button id="openProgress" class="secondary" type="button" aria-haspopup="dialog">Lernfortschritt</button><button id="installApp" class="secondary" hidden>App installieren</button></div>
   </header>
-  <div class="statusRow"><span class="eyebrow">DAS PERIODENSYSTEM ENTDECKEN</span><span id="offlineStatus" role="status"></span><button id="updateApp" class="secondary small" hidden>Update laden</button></div>
+  <div class="statusRow"><span class="eyebrow">DAS PERIODENSYSTEM ENTDECKEN</span><span id="offlineStatus" role="status"></span></div>
   <section class="modeSection" aria-labelledby="modeHeading">
     <h2 id="modeHeading">Was möchtest du lernen?</h2>
     <div id="modeCards" class="modeGrid">
@@ -44,13 +44,6 @@
         <button id="resetRecords" class="secondary small" hidden>Rekorde zurücksetzen…</button>
         <p id="storageStatus" class="notice" role="status"></p>
       </section>
-      <section id="elementInfo" class="panel elementInfo" aria-labelledby="elementName" hidden>
-        <div class="elementIdentity"><div id="elementTile" class="profileTile"><span id="elementNumber"></span><strong id="elementSymbol"></strong></div><div><span id="elementCategory" class="eyebrow"></span><h2 id="elementName"></h2></div></div>
-        <dl><div><dt>Ordnungszahl / Protonen</dt><dd id="detailNumber"></dd></div><div><dt>Periode</dt><dd id="detailPeriod"></dd></div><div><dt>Gruppe</dt><dd id="detailGroup"></dd></div></dl>
-        <p id="elementFact"></p><a id="wikipedia" target="_blank" rel="noopener noreferrer">Mehr auf Wikipedia</a>
-      </section>
-    </aside>
-    <div class="mainArea">
       <section id="questionBar" class="panel questionBar" aria-labelledby="question">
         <div class="questionMeta"><span id="questionTopic" class="eyebrow">NEUGIER IST DER ANFANG</span><span id="questionCount" class="muted"></span></div>
         <h2 id="question" tabindex="-1">Welches Element interessiert dich?</h2>
@@ -60,6 +53,13 @@
         <p id="feedback" role="status" aria-live="polite"></p><p id="correctionFeedback" class="muted" role="status"></p>
         <button id="next" hidden>Weiter</button>
       </section>
+      <section id="elementInfo" class="panel elementInfo" aria-labelledby="elementName" hidden>
+        <div class="elementIdentity"><div id="elementTile" class="profileTile"><span id="elementNumber"></span><strong id="elementSymbol"></strong></div><div><span id="elementCategory" class="eyebrow"></span><h2 id="elementName"></h2></div></div>
+        <dl><div><dt>Ordnungszahl / Protonen</dt><dd id="detailNumber"></dd></div><div><dt>Periode</dt><dd id="detailPeriod"></dd></div><div><dt>Gruppe</dt><dd id="detailGroup"></dd></div></dl>
+        <p id="elementFact"></p><a id="wikipedia" target="_blank" rel="noopener noreferrer">Mehr auf Wikipedia</a>
+      </section>
+    </aside>
+    <div class="mainArea">
       <section id="results" class="panel results" aria-labelledby="resultTitle" hidden>
         <span class="eyebrow">RUNDE ABGESCHLOSSEN</span><h2 id="resultTitle" tabindex="-1"></h2><p id="recordMessage"></p><p id="resultSummary" class="muted"></p>
         <h3>Deine Fehler</h3><ol id="mistakeList"></ol><p id="perfect" hidden>Alles richtig – gut gemacht!</p>

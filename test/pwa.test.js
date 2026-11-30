@@ -17,10 +17,10 @@ test('offline bundle includes every local file, changes version with content and
     await writeFile(join(directory, 'version.txt'), 'new build');
     const second = await buildOfflineWorker(directory); assert.notEqual(first.version, second.version);
     const listeners = new Map(), contents = new Map(), removed = [];
-    let claimed = false, skip = false;
+    let claimed = false;
     const context = {
       URL, Request,
-      self: { registration: { scope: 'https://example.test/ChemistryQuiz/' }, clients: { claim: async () => { claimed = true; } }, skipWaiting: () => { skip = true; }, addEventListener: (type, listener) => listeners.set(type, listener) },
+      self: { registration: { scope: 'https://example.test/ChemistryQuiz/' }, clients: { claim: async () => { claimed = true; } }, addEventListener: (type, listener) => listeners.set(type, listener) },
       caches: {
         open: async () => ({ addAll: async requests => { for (const request of requests) contents.set(request.url, `cached:${request.url}`); }, match: async key => contents.get(key) }),
         keys: async () => ['worldquiz:other', 'chemistryquiz:https://example.test/Other/:old', 'chemistryquiz:https://example.test/ChemistryQuiz/:old'],
@@ -43,7 +43,7 @@ test('offline bundle includes every local file, changes version with content and
     let intercepted = false;
     listeners.get('fetch')({ request: new Request('https://de.wikipedia.org/wiki/Sauerstoff'), respondWith: () => { intercepted = true; } });
     assert.equal(intercepted, false);
-    listeners.get('message')({ data: { type: 'SKIP_WAITING' } }); assert.equal(skip, true);
+    assert.equal(listeners.has('message'), false, 'updates use the natural worker lifecycle');
     const manifest = JSON.parse(await readFile(join(directory, 'manifest.webmanifest'), 'utf8'));
     assert.equal(manifest.start_url, './'); assert.equal(manifest.scope, './');
     for (const icon of manifest.icons) {
@@ -52,4 +52,43 @@ test('offline bundle includes every local file, changes version with content and
       const size = Number(icon.sizes.split('x')[0]); assert.equal(png.readUInt32BE(16), size); assert.equal(png.readUInt32BE(20), size);
     }
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('installation handles standalone display, one-shot prompts and installation completion', async () => {
+  const windowListeners = new Map(), buttonListeners = new Map();
+  const button = { hidden: true, addEventListener: (type, listener) => buttonListeners.set(type, listener) };
+  const status = { textContent: '' };
+  let displayChanged;
+  const standalone = { matches: true, addEventListener: (_, listener) => { displayChanged = listener; } };
+  const context = {
+    document: { querySelector: selector => selector === '#installApp' ? button : status },
+    matchMedia: () => standalone,
+    navigator: {},
+    window: { addEventListener: (type, listener) => windowListeners.set(type, listener) },
+  };
+  // Supply the module URL when evaluating browser code in the VM script context.
+  const source = (await readFile('src/pwa.js', 'utf8')).replace('import.meta.url', JSON.stringify('https://example.test/ChemistryQuiz/pwa.js'));
+  vm.runInNewContext(source, context);
+  assert.equal(status.textContent, 'Offline noch nicht verfügbar');
+  let prompted = 0, prevented = false;
+  const prompt = { preventDefault: () => { prevented = true; }, prompt: async () => { prompted++; throw Error('dismissed'); } };
+  windowListeners.get('beforeinstallprompt')(prompt);
+  assert.equal(prevented, true);
+  assert.equal(button.hidden, true);
+  standalone.matches = false;
+  windowListeners.get('beforeinstallprompt')(prompt);
+  assert.equal(button.hidden, false);
+  await buttonListeners.get('click')();
+  await buttonListeners.get('click')();
+  assert.equal(prompted, 1);
+  assert.equal(button.hidden, true);
+  windowListeners.get('beforeinstallprompt')(prompt);
+  standalone.matches = true; displayChanged();
+  assert.equal(button.hidden, true);
+  standalone.matches = false;
+  windowListeners.get('beforeinstallprompt')(prompt);
+  windowListeners.get('appinstalled')();
+  assert.equal(button.hidden, true);
+  await buttonListeners.get('click')();
+  assert.equal(prompted, 1);
 });

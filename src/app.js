@@ -62,6 +62,7 @@ function render() {
   const question = currentQuestion(game), answer = question && game.answers[game.index];
   const playing = Boolean(active()), pending = playing && !answer;
   const normal = Object.hasOwn(TOPICS, mode);
+  document.body.classList.toggle('quizActive', playing);
   document.body.classList.toggle('pendingFind', Boolean(pending && question.topic === 'find'));
   for (const card of document.querySelectorAll('[data-mode]')) {
     const chosen = card.dataset.mode === mode;
@@ -130,6 +131,7 @@ function render() {
 function focusQuestion() {
   $('question').focus({ preventScroll: true });
   if (matchMedia('(max-width:760px)').matches) $('questionBar').scrollIntoView({ block: 'start' });
+  else $('questionBar').scrollIntoView({ block: 'nearest' });
 }
 function setMode(nextMode) {
   if (mode === nextMode) return;
@@ -161,6 +163,7 @@ function submit(number) {
   // The chosen button may have been replaced during render; keep keyboard focus on a useful control.
   $('next').focus({ preventScroll: true });
   if (matchMedia('(max-width:760px)').matches) $('questionBar').scrollIntoView({ block: 'start' });
+  else $('questionBar').scrollIntoView({ block: 'nearest' });
   if ($('autoNext').checked && !document.hidden && !$('progressDialog').open) timer = setTimeout(advance, AUTO_DELAY);
 }
 function advance() {
@@ -269,7 +272,4 @@ for (const id of ['resetCurrent', 'resetAll']) $(id).addEventListener('click', (
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopTimer(); else refreshLearning(); });
 window.addEventListener('focus', refreshLearning);
 setInterval(() => { if (!document.hidden) refreshLearning(); }, 60000);
-window.addEventListener('chemistryquiz:update-request', event => {
-  if (active()) { event.preventDefault(); stopTimer(); $('offlineStatus').textContent = 'Beende zuerst die Runde, um das Update zu laden.'; }
-});
 render();

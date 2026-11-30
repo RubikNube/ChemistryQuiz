@@ -1,45 +1,49 @@
-const status = document.getElementById('offlineStatus');
-const install = document.getElementById('installApp');
-const update = document.getElementById('updateApp');
-let deferredPrompt, registration, reloading = false;
-function connectionStatus() {
-  status.textContent = !navigator.onLine ? 'Du bist offline.' : registration?.active ? 'Offline verfügbar' : '';
+const installButton = document.querySelector("#installApp");
+const offlineStatus = document.querySelector("#offlineStatus");
+let installPrompt;
+const standalone = matchMedia("(display-mode: standalone)");
+
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.hidden = standalone.matches;
+});
+installButton.addEventListener("click", async () => {
+  if (!installPrompt) return;
+  const prompt = installPrompt;
+  installPrompt = undefined;
+  installButton.hidden = true;
+  try { await prompt.prompt(); } catch { /* Browser-menu installation remains available. */ }
+});
+function hideInstallation() {
+  if (standalone.matches) installButton.hidden = true;
 }
-window.addEventListener('online', connectionStatus);
-window.addEventListener('offline', connectionStatus);
-window.addEventListener('beforeinstallprompt', event => {
-  event.preventDefault(); deferredPrompt = event; install.hidden = false;
+standalone.addEventListener("change", hideInstallation);
+window.addEventListener("appinstalled", () => {
+  installPrompt = undefined;
+  installButton.hidden = true;
 });
-install.addEventListener('click', async () => {
-  if (!deferredPrompt) return;
-  try { await deferredPrompt.prompt(); await deferredPrompt.userChoice; }
-  finally { deferredPrompt = null; install.hidden = true; }
-});
-window.addEventListener('appinstalled', () => { install.hidden = true; deferredPrompt = null; });
-update.addEventListener('click', () => {
-  if (!registration?.waiting) return;
-  const request = new CustomEvent('chemistryquiz:update-request', { cancelable: true });
-  if (!window.dispatchEvent(request)) return;
-  reloading = true;
-  registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-});
-function showUpdate() {
-  if (registration.waiting && navigator.serviceWorker.controller) {
-    update.hidden = false; status.textContent = 'Eine neue Version ist verfügbar.';
-  }
+
+function unavailable() {
+  offlineStatus.textContent = "Offline noch nicht verfügbar";
 }
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloading) location.reload(); else connectionStatus();
-  });
-  try {
-    registration = await navigator.serviceWorker.register('./sw.js');
-    showUpdate();
-    registration.addEventListener('updatefound', () => {
-      const worker = registration.installing;
-      worker?.addEventListener('statechange', () => { if (worker.state === 'installed') showUpdate(); });
-    });
-    await navigator.serviceWorker.ready;
-    connectionStatus(); showUpdate();
-  } catch { status.textContent = 'Offline-Speicherung ist in diesem Browser nicht verfügbar.'; }
-} else connectionStatus();
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register(new URL("./sw.js", import.meta.url), { updateViaCache: "none" })
+    .then(registration => {
+      function status() {
+        offlineStatus.textContent = registration.active?.state === "activated"
+          ? "Offline verfügbar" : "Offline noch nicht verfügbar";
+      }
+      function watch(worker) {
+        worker?.addEventListener("statechange", status);
+      }
+      status();
+      watch(registration.installing);
+      watch(registration.active);
+      registration.addEventListener("updatefound", () => watch(registration.installing));
+      navigator.serviceWorker.addEventListener("controllerchange", status);
+    }).catch(unavailable);
+} else {
+  unavailable();
+}
