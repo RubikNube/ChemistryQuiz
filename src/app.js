@@ -153,7 +153,7 @@ function selectElement(number) {
     return;
   }
   selected = number; render(); table.reveal(number);
-  if (matchMedia('(max-width:760px)').matches) $('elementInfo').scrollIntoView({ block: 'start' });
+  if (matchMedia('(max-width:760px)').matches) $('elementInfo').scrollIntoView({ block: 'nearest' });
 }
 function submit(number) {
   const answer = answerGame(game, number);
