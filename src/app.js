@@ -1,0 +1,275 @@
+import { ELEMENTS, BY_NUMBER, POOLS, CATEGORIES, elementsInPool } from './elements.js';
+import { TOPICS, AUTO_DELAY, allowedCounts, createGame, createPractice, currentQuestion, questionText, answerGame, advanceGame, score, poolLabel } from './game.js';
+import { createLearningStore } from './storage.js';
+import { createPeriodicTable } from './table.js';
+
+const $ = id => document.getElementById(id);
+const store = createLearningStore();
+let mode = 'learn', game = null, selected = null, timer = null, transition = '', recordMessage = '';
+const date = value => new Date(value).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+function option(value, label) { const node = document.createElement('option'); node.value = value; node.textContent = label; return node; }
+for (const pool of POOLS) {
+  $('pool').append(option(pool.id, pool.label));
+  if (pool.id !== 'all') $('progressPool').append(option(pool.id, pool.label));
+}
+for (const [topic, label] of Object.entries(TOPICS)) $('progressTopic').append(option(topic, label));
+const table = createPeriodicTable($('periodicTable'), $('legend'), selectElement);
+function stopTimer() { if (timer !== null) clearTimeout(timer); timer = null; }
+function selectedPool() { return $('pool').value; }
+function active() { return game && !game.finished; }
+function refillCounts() {
+  const previous = Number($('count').value) || 10;
+  const total = elementsInPool(selectedPool()).length;
+  const counts = allowedCounts(total);
+  $('count').replaceChildren(...counts.map(count => option(count, count === total ? `Alle (${total})` : `${count} Fragen`)));
+  $('count').value = counts.includes(previous) ? String(previous) : String(total);
+}
+refillCounts();
+function showProfile(number) {
+  const element = BY_NUMBER.get(number);
+  $('elementInfo').hidden = !element;
+  if (!element) return;
+  $('elementTile').dataset.category = element.category;
+  $('elementNumber').textContent = element.number;
+  $('elementSymbol').textContent = element.symbol;
+  $('elementCategory').textContent = CATEGORIES[element.category];
+  $('elementName').textContent = element.name;
+  $('detailNumber').textContent = element.number;
+  $('detailPeriod').textContent = element.period;
+  $('detailGroup').textContent = element.group ?? 'Separate Reihe';
+  $('elementFact').textContent = element.fact;
+  $('wikipedia').href = element.wikipedia;
+}
+function refreshLearning() {
+  $('reviewCount').textContent = `${store.openCount} offene Fehler · ${store.dueCount} fällig`;
+  for (const card of document.querySelectorAll('[data-best]')) {
+    const best = store.best(card.dataset.best, selectedPool(), Number($('count').value));
+    card.textContent = best === null ? 'Dein Rekord: noch keiner' : `Dein Rekord: ${best} / ${$('count').value}`;
+  }
+  $('storageStatus').textContent = store.persistent ? '' : 'Speichern ist nicht verfügbar. Dein Fortschritt bleibt nur für diese Sitzung erhalten.';
+  if (mode === 'correction' && !active()) {
+    $('start').disabled = store.openCount + store.dueCount === 0;
+    $('poolSummary').textContent = store.openCount + store.dueCount
+      ? `${store.openCount} offene Fehler · ${store.dueCount} fällige Wiederholungen. Bis zu 10 Fragen aus allen Elementen.`
+      : store.nextDueAt ? `Alles erledigt! Nächste Wiederholung: ${date(store.nextDueAt)}.` : 'Noch keine Fehler gespeichert. Starte zuerst ein Quiz.';
+  }
+  const best = store.best(mode, selectedPool(), Number($('count').value));
+  $('best').textContent = best === null ? 'Dein Rekord: noch keiner' : `Dein Rekord: ${best} von ${$('count').value}`;
+  if (mode === 'correction' && game?.finished) $('newRound').textContent = store.openCount + store.dueCount ? 'Neue Übungsrunde' : 'Zur Übungsübersicht';
+  if ($('progressDialog').open) renderProgress();
+}
+function render() {
+  const question = currentQuestion(game), answer = question && game.answers[game.index];
+  const playing = Boolean(active()), pending = playing && !answer;
+  const normal = Object.hasOwn(TOPICS, mode);
+  document.body.classList.toggle('pendingFind', Boolean(pending && question.topic === 'find'));
+  for (const card of document.querySelectorAll('[data-mode]')) {
+    const chosen = card.dataset.mode === mode;
+    card.classList.toggle('selected', chosen); card.setAttribute('aria-pressed', String(chosen));
+  }
+  $('settingsTitle').textContent = TOPICS[mode] ?? (mode === 'learn' ? 'Lernen' : 'Fehler & Wiederholen');
+  $('poolField').hidden = mode === 'correction' || mode === 'learn';
+  $('countField').hidden = !normal;
+  $('autoField').hidden = mode === 'learn';
+  $('reviewHelp').hidden = mode !== 'correction';
+  $('best').hidden = !normal;
+  $('resetRecords').hidden = !normal;
+  $('resetRecords').disabled = playing;
+  $('start').hidden = mode === 'learn' || playing || Boolean(game?.finished);
+  $('start').disabled = false;
+  $('start').textContent = mode === 'correction' ? 'Übung starten' : 'Runde starten';
+  $('restart').hidden = !playing;
+  $('poolSummary').textContent = mode === 'learn' ? 'Alle 118 Elemente zum Entdecken.' : `${elementsInPool(selectedPool()).length} Elemente · ${$('count').value} Fragen`;
+  $('quizStats').hidden = !playing;
+  $('results').hidden = !game?.finished;
+  $('questionBar').hidden = Boolean(game?.finished);
+  $('next').hidden = !answer;
+  $('next').textContent = game && game.index === game.questions.length - 1 ? 'Ergebnis ansehen' : 'Weiter';
+  $('choices').hidden = !question || question.topic === 'find';
+  $('choices').replaceChildren();
+  $('feedback').textContent = '';
+  $('feedback').className = '';
+  $('correctionFeedback').textContent = '';
+  $('questionCount').textContent = question ? `Frage ${game.index + 1} / ${game.questions.length}` : '';
+  $('questionTopic').textContent = question ? TOPICS[question.topic] : mode === 'learn' ? 'NEUGIER IST DER ANFANG' : $('settingsTitle').textContent;
+  $('question').textContent = question ? questionText(question) : mode === 'learn' ? 'Welches Element interessiert dich?'
+    : mode === 'correction' ? 'Aus Fehlern wird Wissen.' : 'Bereit für eine neue Entdeckung?';
+  $('instructions').textContent = question ? question.topic === 'find'
+    ? 'Wähle das Element im Periodensystem. Die Namen sind während der Frage ausgeblendet.' : 'Wähle eine der vier Antworten. Das Periodensystem erscheint nach deiner Antwort.'
+    : mode === 'learn' ? 'Wähle ein Element und lerne es näher kennen. Die Farben zeigen die Elementfamilien.'
+      : mode === 'correction' ? 'Übe gespeicherte Fehler und fällige Wiederholungen aus allen drei Themen.' : 'Wähle deine Elementauswahl und starte die Runde. Vorher kannst du die Elemente erkunden.';
+  $('tableSection').hidden = Boolean(pending && question.topic !== 'find');
+  if (question) {
+    $('points').textContent = `${score(game)} richtig`;
+    $('progressText').textContent = `${game.answers.length} von ${game.questions.length} beantwortet`;
+    $('progress').value = game.answers.length; $('progress').max = game.questions.length;
+    for (const number of question.options) {
+      const element = BY_NUMBER.get(number), button = document.createElement('button');
+      button.className = 'choice'; button.dataset.answer = number;
+      button.textContent = question.topic === 'symbol' ? element.symbol : number;
+      button.disabled = Boolean(answer);
+      if (answer && number === question.number) button.classList.add('correct');
+      if (answer && !answer.correct && number === answer.selected) button.classList.add('wrong');
+      button.addEventListener('click', () => submit(number)); $('choices').append(button);
+    }
+  }
+  if (answer) {
+    const target = BY_NUMBER.get(question.number), chosen = BY_NUMBER.get(answer.selected);
+    $('feedback').className = answer.correct ? 'good' : 'bad';
+    $('feedback').textContent = `${answer.correct ? 'Richtig!' : 'Noch nicht richtig.'} ${target.name} hat das Symbol ${target.symbol} und die Ordnungszahl ${target.number}.`
+      + (answer.correct ? '' : ` Deine Auswahl: ${question.topic === 'number' ? chosen.number : question.topic === 'symbol' ? chosen.symbol : chosen.name}.`);
+    $('correctionFeedback').textContent = transition;
+  }
+  const visibleProfile = mode === 'learn' || !pending;
+  showProfile(visibleProfile ? selected : null);
+  table.render({ concealed: Boolean(pending && question.topic === 'find'), pool: game?.pool ?? selectedPool(),
+    answering: Boolean(pending && question.topic === 'find'), selected: visibleProfile ? selected : null, answer });
+  if (game?.finished) renderResults();
+  refreshLearning();
+}
+function focusQuestion() {
+  $('question').focus({ preventScroll: true });
+  if (matchMedia('(max-width:760px)').matches) $('questionBar').scrollIntoView({ block: 'start' });
+}
+function setMode(nextMode) {
+  if (mode === nextMode) return;
+  stopTimer(); mode = nextMode; game = null; selected = null; transition = ''; render();
+  if (matchMedia('(max-width:760px)').matches) $('workspace').scrollIntoView({ block: 'start' });
+}
+function startRound() {
+  stopTimer(); selected = null; transition = ''; recordMessage = '';
+  if (mode === 'correction') {
+    const refs = store.selectReviews(); if (!refs.length) return;
+    game = createPractice(refs);
+  } else game = createGame(mode, selectedPool(), Number($('count').value));
+  render(); focusQuestion();
+}
+function selectElement(number) {
+  const question = currentQuestion(game);
+  if (question && !game.answers[game.index]) {
+    if (question.topic === 'find') submit(number);
+    return;
+  }
+  selected = number; render(); table.reveal(number);
+  if (matchMedia('(max-width:760px)').matches) $('elementInfo').scrollIntoView({ block: 'start' });
+}
+function submit(number) {
+  const answer = answerGame(game, number);
+  if (!answer) return;
+  transition = store.recordAnswer(answer, game.practice) ?? '';
+  selected = answer.number; render(); table.reveal(selected);
+  // The chosen button may have been replaced during render; keep keyboard focus on a useful control.
+  $('next').focus({ preventScroll: true });
+  if (matchMedia('(max-width:760px)').matches) $('questionBar').scrollIntoView({ block: 'start' });
+  if ($('autoNext').checked && !document.hidden && !$('progressDialog').open) timer = setTimeout(advance, AUTO_DELAY);
+}
+function advance() {
+  stopTimer();
+  if (!advanceGame(game)) return;
+  selected = null; transition = '';
+  if (game.finished) recordMessage = store.recordRound(game) ?? '';
+  render();
+  if (game.finished) {
+    $('resultTitle').focus({ preventScroll: true });
+    if (matchMedia('(max-width:760px)').matches) $('results').scrollIntoView({ block: 'start' });
+  } else focusQuestion();
+}
+function renderResults() {
+  $('resultTitle').textContent = `${score(game)} von ${game.questions.length} richtig`;
+  $('recordMessage').textContent = recordMessage;
+  $('resultSummary').textContent = game.practice
+    ? `${store.openCount} offene Fehler · ${store.dueCount} Wiederholungen fällig. Künftige Termine findest du im Lernfortschritt.`
+    : `${TOPICS[game.mode]} · ${poolLabel(game.pool)}. Jede Antwort ist ein Schritt weiter.`;
+  const mistakes = game.answers.filter(a => !a.correct);
+  $('mistakeList').replaceChildren(...mistakes.map(answer => {
+    const target = BY_NUMBER.get(answer.number), chosen = BY_NUMBER.get(answer.selected), item = document.createElement('li');
+    item.textContent = `${TOPICS[answer.topic]}: ${target.name} – ${target.symbol}, ${target.number}. Deine Auswahl: ${answer.topic === 'number' ? chosen.number : answer.topic === 'symbol' ? chosen.symbol : chosen.name}.`;
+    return item;
+  }));
+  $('perfect').hidden = mistakes.length > 0;
+  $('retry').hidden = !mistakes.length;
+  $('newRound').textContent = mode === 'correction' ? 'Neue Übungsrunde' : 'Neue Runde';
+}
+function metric(label, value) {
+  const item = document.createElement('div'), title = document.createElement('dt'), content = document.createElement('dd');
+  title.textContent = label; content.textContent = value; item.append(title, content); return item;
+}
+function listSection(title, items, empty) {
+  const section = document.createElement('section'), heading = document.createElement('h3'); heading.textContent = title; section.append(heading);
+  if (!items.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = empty; section.append(p); }
+  else {
+    const list = document.createElement('ul'); list.className = 'progressList';
+    for (const text of items) { const li = document.createElement('li'); li.textContent = text; list.append(li); } section.append(list);
+  }
+  return section;
+}
+function renderProgress() {
+  const summary = store.summary({ topic: $('progressTopic').value, pool: $('progressPool').value });
+  const percent = (correct, total) => total ? `${Math.round(correct / total * 100)} % (${correct}/${total})` : 'Noch keine Antworten';
+  const metrics = document.createElement('dl'); metrics.className = 'progressMetrics';
+  metrics.append(metric('Richtige Antworten insgesamt', percent(summary.correct, summary.attempts)),
+    metric('Letzte 100 Antworten · gewählter Filter', percent(summary.recentCorrect, summary.recentAttempts)),
+    metric('Ausprobierte Fragen', `${summary.covered} von ${summary.available}`),
+    metric('Normale Antworten / Übungsantworten', `${summary.attempts - summary.practice} / ${summary.practice}`));
+  const label = q => `${TOPICS[q.topic]} · ${BY_NUMBER.get(q.number).name}`;
+  const corrections = summary.mistakes.filter(e => e.status === 'correction');
+  const reviews = summary.mistakes.filter(e => e.status === 'review').sort((a, b) => a.dueAt - b.dueAt);
+  $('progressContent').replaceChildren(metrics,
+    listSection('Offene Fehler', corrections.map(e => `${label(e)} – ${e.streak} von 2 richtig`), 'Keine offenen Fehler in dieser Auswahl.'),
+    listSection('Geplante Wiederholungen', reviews.map(e => `${label(e)} – ${date(e.dueAt)}${e.dueAt <= Date.now() ? ' · jetzt fällig' : ''} · ${e.stage} von 7 Wiederholungen geschafft`), 'Keine geplanten Wiederholungen in dieser Auswahl.'),
+    listSection('Letzte abgeschlossene Runden', summary.rounds.map(r => `${date(r.at)} · ${r.practice ? 'Übung' : TOPICS[r.mode]} · ${poolLabel(r.pool)} · ${r.correct}/${r.total} richtig`), 'Noch keine abgeschlossenen Runden.'));
+  $('progressStorage').textContent = store.persistent ? 'Nur in diesem Browser gespeichert. Abdeckung zählt ausprobierte Fragen, nicht beherrschte Inhalte.' : 'Speichern ist nicht verfügbar. Diese Daten bleiben nur für die Sitzung erhalten.';
+  $('practiceFromProgress').disabled = Boolean(active());
+}
+$('modeCards').addEventListener('click', event => {
+  const card = event.target.closest('[data-mode]'); if (card) setMode(card.dataset.mode);
+});
+$('pool').addEventListener('change', () => { stopTimer(); game = null; selected = null; refillCounts(); render(); });
+$('count').addEventListener('change', () => { stopTimer(); game = null; selected = null; render(); });
+$('autoNext').addEventListener('change', () => { if (!$('autoNext').checked) stopTimer(); });
+$('start').addEventListener('click', startRound);
+$('next').addEventListener('click', advance);
+$('restart').addEventListener('click', () => {
+  stopTimer(); selected = null; transition = '';
+  if (mode === 'correction') { startRound(); return; }
+  if (game.practice) game = createPractice(game.questions, game.pool);
+  else game = createGame(mode, selectedPool(), Number($('count').value));
+  render(); focusQuestion();
+});
+$('retry').addEventListener('click', () => {
+  stopTimer();
+  const refs = game.answers.filter(a => !a.correct).map(a => ({ topic: a.topic, number: a.number }));
+  game = createPractice(refs, game.pool); selected = null; transition = ''; recordMessage = '';
+  render(); focusQuestion();
+});
+$('newRound').addEventListener('click', () => {
+  if (mode === 'correction' && !store.selectReviews().length) { game = null; selected = null; render(); return; }
+  startRound();
+});
+$('openProgress').addEventListener('click', () => { stopTimer(); renderProgress(); $('progressDialog').showModal(); });
+$('closeProgress').addEventListener('click', () => $('progressDialog').close());
+$('progressTopic').addEventListener('change', renderProgress);
+$('progressPool').addEventListener('change', renderProgress);
+$('practiceFromProgress').addEventListener('click', () => {
+  if (active()) return; $('progressDialog').close(); setMode('correction'); $('start').focus({ preventScroll: true });
+});
+$('resetRecords').addEventListener('click', () => {
+  if (active()) return; $('resetStatus').textContent = ''; $('resetDialog').showModal();
+});
+$('cancelReset').addEventListener('click', () => $('resetDialog').close());
+for (const id of ['resetCurrent', 'resetAll']) $(id).addEventListener('click', () => {
+  const okay = store.resetRecords(mode, selectedPool(), Number($('count').value), id === 'resetAll');
+  if (okay) {
+    $('resetDialog').close();
+    if (game?.finished) { recordMessage = 'Rekorde zurückgesetzt.'; $('recordMessage').textContent = recordMessage; }
+    refreshLearning();
+  }
+  else { $('resetStatus').textContent = 'Die Rekorde konnten nicht gelöscht werden. Sie bleiben erhalten.'; refreshLearning(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopTimer(); else refreshLearning(); });
+window.addEventListener('focus', refreshLearning);
+setInterval(() => { if (!document.hidden) refreshLearning(); }, 60000);
+window.addEventListener('chemistryquiz:update-request', event => {
+  if (active()) { event.preventDefault(); stopTimer(); $('offlineStatus').textContent = 'Beende zuerst die Runde, um das Update zu laden.'; }
+});
+render();
