@@ -51,6 +51,9 @@ function showProfile(number) {
     image.width = 160; image.height = 110; image.decoding = 'async';
     image.hidden = true;
     $('elementImage').replaceWith(image);
+    $('openElementImage').disabled = true;
+    $('openElementImage').setAttribute('aria-label', `Foto von ${element.name} vergrößern`);
+    $('elementImageHint').hidden = true;
     $('elementImagePlaceholder').hidden = false;
     $('elementImageCaption').textContent = photo.caption;
     $('elementImageCredits').hidden = photo.kind === 'placeholder';
@@ -65,11 +68,15 @@ function showProfile(number) {
         if ($('elementImage') !== image) return;
         image.hidden = false;
         $('elementImagePlaceholder').hidden = true;
+        $('openElementImage').disabled = false;
+        $('elementImageHint').hidden = false;
       });
       image.addEventListener('error', () => {
         if ($('elementImage') !== image) return;
         image.hidden = true;
         $('elementImagePlaceholder').hidden = false;
+        $('openElementImage').disabled = true;
+        $('elementImageHint').hidden = true;
         $('elementImageCaption').textContent = 'Das Probenfoto konnte nicht geladen werden.';
       });
       image.src = photo.src;
@@ -200,7 +207,7 @@ function submit(number) {
   $('next').focus({ preventScroll: true });
   if (matchMedia('(max-width:760px)').matches) $('questionBar').scrollIntoView({ block: 'start' });
   else $('questionBar').scrollIntoView({ block: 'nearest' });
-  if ($('autoNext').checked && !document.hidden && !$('progressDialog').open) timer = setTimeout(advance, AUTO_DELAY);
+  if ($('autoNext').checked && !document.hidden && !$('progressDialog').open && !$('elementImageDialog').open) timer = setTimeout(advance, AUTO_DELAY);
 }
 function advance() {
   stopTimer();
@@ -284,6 +291,38 @@ $('retry').addEventListener('click', () => {
 $('newRound').addEventListener('click', () => {
   if (mode === 'correction' && !store.selectReviews().length) { game = null; selected = null; render(); return; }
   startRound();
+});
+$('openElementImage').addEventListener('click', () => {
+  const image = $('elementImage');
+  if (image.hidden || !image.naturalWidth || $('openElementImage').disabled) return;
+  stopTimer();
+  const photo = ELEMENT_IMAGES[profileNumber];
+  $('elementImageTitle').textContent = BY_NUMBER.get(profileNumber).name;
+  $('enlargedElementImage').src = photo.src;
+  $('enlargedElementImage').alt = photo.alt;
+  $('enlargedElementCaption').textContent = photo.caption;
+  $('enlargedElementAuthor').textContent = photo.author;
+  $('enlargedElementSource').href = photo.source;
+  $('enlargedElementLicense').textContent = photo.license;
+  $('enlargedElementLicense').href = photo.licenseFile ?? photo.licenseUrl;
+  $('elementImageDialog').querySelector('details').open = false;
+  $('elementImageDialog').showModal();
+  $('closeElementImage').focus({ preventScroll: true });
+});
+$('closeElementImage').addEventListener('click', () => $('elementImageDialog').close());
+let imageBackdropPress = false;
+function outsideImageDialog(event) {
+  const rect = $('elementImageDialog').getBoundingClientRect();
+  return event.target === $('elementImageDialog') && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom);
+}
+$('elementImageDialog').addEventListener('pointerdown', event => { imageBackdropPress = outsideImageDialog(event); });
+$('elementImageDialog').addEventListener('click', event => {
+  if (imageBackdropPress && outsideImageDialog(event)) $('elementImageDialog').close();
+  imageBackdropPress = false;
+});
+$('elementImageDialog').addEventListener('close', () => {
+  imageBackdropPress = false;
+  if (!$('openElementImage').disabled && !$('elementInfo').hidden) $('openElementImage').focus({ preventScroll: true });
 });
 $('openProgress').addEventListener('click', () => { stopTimer(); renderProgress(); $('progressDialog').showModal(); });
 $('closeProgress').addEventListener('click', () => $('progressDialog').close());

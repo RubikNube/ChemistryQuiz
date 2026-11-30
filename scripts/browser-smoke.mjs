@@ -43,6 +43,33 @@ async function wait(expression) {
   throw Error(`Timed out: ${expression}`);
 }
 const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+async function key(key, code = key) {
+  const windowsVirtualKeyCode = { Enter: 13, Escape: 27, ' ': 32 }[key];
+  await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode, ...(key === 'Enter' ? { text: '\r' } : {}) });
+  await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode });
+}
+async function mouseClick(x, y) {
+  await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+}
+async function checkImageDialog(number) {
+  const photo = ELEMENT_IMAGES[number];
+  await click('#openElementImage');
+  await wait(`document.getElementById('elementImageDialog').open && document.getElementById('enlargedElementImage').complete && document.getElementById('enlargedElementImage').naturalWidth>0`);
+  assert.equal(await evaluate(`document.activeElement.id`), 'closeElementImage');
+  assert.equal(await evaluate(`document.getElementById('elementImageTitle').textContent`), ELEMENTS[number - 1].name);
+  assert.equal(await evaluate(`document.getElementById('enlargedElementImage').getAttribute('src')`), photo.src);
+  assert.equal(await evaluate(`document.getElementById('enlargedElementImage').alt`), photo.alt);
+  assert.equal(await evaluate(`document.getElementById('enlargedElementCaption').textContent`), photo.caption);
+  assert.equal(await evaluate(`document.getElementById('enlargedElementAuthor').textContent`), photo.author);
+  assert.equal(await evaluate(`document.getElementById('enlargedElementSource').getAttribute('href')`), photo.source);
+  assert.equal(await evaluate(`document.getElementById('enlargedElementLicense').getAttribute('href')`), photo.licenseFile ?? photo.licenseUrl);
+  assert.equal(await evaluate(`(()=>{
+    const dialog=document.getElementById('elementImageDialog'), image=document.getElementById('enlargedElementImage');
+    const d=dialog.getBoundingClientRect(), r=image.getBoundingClientRect();
+    return d.left>=0 && d.right<=innerWidth && d.top>=0 && d.bottom<=innerHeight && dialog.scrollWidth<=dialog.clientWidth && r.width<=image.naturalWidth && Math.abs(r.width/r.height-image.naturalWidth/image.naturalHeight)<.02;
+  })()`), true, 'dialog fits the viewport and photo keeps its proportions without upscaling');
+}
 const choose = (id, value) => evaluate(`document.getElementById(${JSON.stringify(id)}).value=${JSON.stringify(String(value))};document.getElementById(${JSON.stringify(id)}).dispatchEvent(new Event('change'))`);
 const attempts = () => evaluate(`Object.values(JSON.parse(localStorage.getItem('chemistryQuiz:progress')||'{}').entries||{}).reduce((n,e)=>n+e.attempts,0)`);
 async function target(topic) {
@@ -78,11 +105,35 @@ try {
   await evaluate(`window.oldElementImage.dispatchEvent(new Event('load'));window.oldElementImage.dispatchEvent(new Event('error'));delete window.oldElementImage`);
   assert.equal(await evaluate(`document.getElementById('elementImagePlaceholder').hidden`), false);
   assert.ok((await evaluate(`document.getElementById('elementImageCaption').textContent`)).includes('Oganesson'));
+  assert.equal(await evaluate(`document.getElementById('openElementImage').disabled`), true);
+  await click('#openElementImage');
+  assert.equal(await evaluate(`document.getElementById('elementImageDialog').open`), false);
   await click('.element[data-number="6"]');
   await wait(`!document.getElementById('elementImage').hidden`);
   await evaluate(`document.getElementById('elementImage').src='data:image/webp,invalid'`);
   await wait(`document.getElementById('elementImage').hidden && !document.getElementById('elementImagePlaceholder').hidden`);
   assert.ok((await evaluate(`document.getElementById('elementImageCaption').textContent`)).includes('nicht geladen'));
+  assert.equal(await evaluate(`document.getElementById('openElementImage').disabled`), true);
+  await click('#openElementImage');
+  assert.equal(await evaluate(`document.getElementById('elementImageDialog').open`), false);
+  for (const number of [1, 93, 98]) {
+    await click(`.element[data-number="${number}"]`);
+    await wait(`!document.getElementById('elementImage').hidden`);
+    await checkImageDialog(number);
+    await click('#closeElementImage');
+    await wait(`!document.getElementById('elementImageDialog').open && document.activeElement.id==='openElementImage'`);
+  }
+  await key('Enter');
+  await wait(`document.getElementById('elementImageDialog').open`);
+  await key('Escape');
+  await wait(`!document.getElementById('elementImageDialog').open && document.activeElement.id==='openElementImage'`);
+  await key(' ', 'Space');
+  await wait(`document.getElementById('elementImageDialog').open`);
+  const inside = await evaluate(`(()=>{const r=document.getElementById('elementImageDialog').getBoundingClientRect();return {x:r.left+3,y:r.top+3}})()`);
+  await mouseClick(inside.x, inside.y);
+  assert.equal(await evaluate(`document.getElementById('elementImageDialog').open`), true, 'clicking dialog padding leaves it open');
+  await mouseClick(2, 2);
+  await wait(`!document.getElementById('elementImageDialog').open && document.activeElement.id==='openElementImage'`);
   await click('.element[data-number="2"]');
   assert.equal(await evaluate(`document.getElementById('pool').value`), 'first20');
   await evaluate(`document.querySelector('.element[data-number="1"]').focus()`);
@@ -155,6 +206,16 @@ try {
     assert.deepEqual(await scrollState(), before, 'scrolling the profile leaves page and table in place');
     await click('.element[data-number="61"]');
     assert.equal(await evaluate(`document.getElementById('elementInfo').scrollTop`), 0, 'new selection starts at the top of the profile');
+    for (const number of [1, 93]) {
+      await click(`.element[data-number="${number}"]`);
+      await wait(`!document.getElementById('elementImage').hidden`);
+      await checkImageDialog(number);
+      if (number === 93) {
+        const screenshot = await cdp('Page.captureScreenshot', { format: 'png' });
+        await writeFile(join(tmpdir(), `chemistryquiz-image-dialog-${width}.png`), Buffer.from(screenshot.data, 'base64'));
+      }
+      await click('#closeElementImage');
+    }
     await click('.element[data-number="35"]');
     const screenshot = await cdp('Page.captureScreenshot', { format: 'png' });
     await writeFile(join(tmpdir(), `chemistryquiz-compact-${width}.png`), Buffer.from(screenshot.data, 'base64'));
@@ -284,7 +345,15 @@ try {
   await new Promise(resolve => setTimeout(resolve, 1800));
   assert.equal(await evaluate(`document.getElementById('questionCount').textContent`), 'Frage 1 / 5', 'opening progress stops auto advance');
   await click('#closeProgress'); await click('#next'); await answer('symbol');
-  await wait(`document.getElementById('questionCount').textContent==='Frage 3 / 5'`);
+  await wait(`!document.getElementById('elementImage').hidden`);
+  await click('#openElementImage');
+  await new Promise(resolve => setTimeout(resolve, 1800));
+  assert.equal(await evaluate(`document.getElementById('questionCount').textContent`), 'Frage 2 / 5', 'image viewer stops pending auto advance');
+  await click('#closeElementImage');
+  await new Promise(resolve => setTimeout(resolve, 1800));
+  assert.equal(await evaluate(`document.getElementById('questionCount').textContent`), 'Frage 2 / 5', 'closing image viewer leaves manual continuation');
+  await click('#next'); await answer('symbol');
+  await wait(`document.getElementById('questionCount').textContent==='Frage 4 / 5'`);
   await click('#autoNext');
   await choose('pool', 'noble');
   assert.equal(await evaluate(`document.getElementById('quizStats').hidden`), true, 'pool change ends the current round');

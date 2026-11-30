@@ -55,13 +55,17 @@ ist, erhält die Tabelle 50 % der aktuellen Fensterhöhe. Die kompakte Infobox m
 Foto neben der Überschrift scrollt darunter unabhängig; auch ausgeklappte
 Bildnachweise bleiben innerhalb der verfügbaren Höhe. Die Auswahl hält die Tabelle im Blick und
 setzt den Scrollstand der Infobox bei einem anderen Element zurück.
+Ein Klick auf das Foto öffnet eine größere Ansicht mit Bildunterschrift und
+Bildnachweis. Die vorhandenen Bilder werden ohne Beschnitt bis zu ihrer natürlichen
+Größe angezeigt. Schließen geht über ×, Escape oder einen Klick außerhalb des
+Dialogs; anschließend liegt der Tastaturfokus wieder auf dem Foto.
 Bei wenig Fensterhöhe lässt sich die linke Spalte
 unabhängig scrollen.
 
 Nur die erste gültige Antwort zählt. Rückmeldung nennt Name, Symbol und Ordnungszahl;
 anschließend kann die Tabelle erkundet werden. **Weiter** zeigt die nächste Frage,
 **Ergebnis ansehen** beendet die Runde. Die standardmäßig aktive Automatik geht
-nach 1,6 Sekunden weiter und lässt sich abschalten. Öffnen des Lernfortschritts,
+nach 1,6 Sekunden weiter und lässt sich abschalten. Öffnen eines Fotos oder des Lernfortschritts,
 Verlassen des Tabs oder Abschalten der Automatik stoppt den aktuellen Timer;
 anschließend geht es manuell weiter. Neue Antworten nutzen wieder die eingestellte
 Automatik. **Neu starten** startet eine frische normale Runde; bei Fehlerübungen
