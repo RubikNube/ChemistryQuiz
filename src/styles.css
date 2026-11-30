@@ -791,12 +791,35 @@ dialog::backdrop {
   }
   .elementInfo {
     width:100%;
-    order:3;
+    order:4;
+    padding:14px;
     scroll-margin-top:12px
+  }
+  .elementInfo .elementIdentity {
+    gap:10px;
+    margin-bottom:10px
+  }
+  .elementInfo .profileTile {
+    width:56px;
+    height:64px;
+    padding:6px 8px
+  }
+  .elementInfo .elementIdentity h2 {
+    line-height:1.2;
+    margin-top:2px
+  }
+  .elementInfo dl {
+    margin-bottom:10px
+  }
+  .elementInfo dl>div {
+    padding:4px 0
+  }
+  .elementInfo p {
+    margin-bottom:8px
   }
   .tablePanel {
     width:100%;
-    order:4
+    order:3
   }
   .settings h2 {
     margin-bottom:16px
