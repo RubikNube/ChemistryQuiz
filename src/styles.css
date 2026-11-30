@@ -351,6 +351,42 @@ progress {
 .profileTile span {
   font-size:.875rem
 }
+.elementPhoto {
+  margin:0 0 16px
+}
+.elementPhotoFrame {
+  width:160px;
+  max-width:100%;
+  height:110px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  place-items:center;
+  overflow:hidden;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--panel)
+}
+.elementPhotoFrame img {
+  width:100%;
+  height:100%;
+  object-fit:contain
+}
+.elementPhotoFrame span,
+.elementPhoto figcaption {
+  font-size:.8rem;
+  color:var(--muted)
+}
+.elementPhoto figcaption {
+  margin-top:6px;
+  overflow-wrap:anywhere
+}
+.elementPhoto summary {
+  cursor:pointer
+}
+.elementInfo .elementPhoto a {
+  font-size:inherit
+}
 .elementInfo dl {
   margin:0 0 18px;
   font-size:.875rem
@@ -847,6 +883,64 @@ dialog::backdrop {
   }
   .tablePanel {
     padding:14px
+  }
+  /* Keep the table and profile together within the mobile viewport. */
+  body.profileVisible .tablePanel {
+    padding:8px;
+    scroll-margin-top:8px
+  }
+  body.profileVisible .tableHeader,
+  body.profileVisible #tableHint {
+    position:absolute;
+    width:1px;
+    height:1px;
+    padding:0;
+    margin:-1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+    white-space:nowrap
+  }
+  body.profileVisible .tableScroll {
+    height:50dvh;
+    max-height:50dvh
+  }
+  body.profileVisible .elementInfo {
+    position:relative;
+    max-height:calc(50dvh - 48px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin
+  }
+  body.profileVisible .elementIdentity {
+    min-height:60px;
+    padding-right:96px;
+    gap:8px
+  }
+  body.profileVisible .elementIdentity>div:last-child {
+    flex:1 1 0;
+    overflow:visible
+  }
+  body.profileVisible #elementCategory {
+    display:block;
+    max-width:100%;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    line-height:1.2
+  }
+  body.profileVisible .elementIdentity .profileTile {
+    width:44px;
+    height:52px;
+    padding:4px 6px
+  }
+  body.profileVisible .elementPhotoFrame {
+    position:absolute;
+    top:14px;
+    right:14px;
+    width:86px;
+    height:60px
+  }
+  body.profileVisible .elementPhoto {
+    margin-bottom:10px
   }
   .tableHeader h2 {
     font-size:1.15rem

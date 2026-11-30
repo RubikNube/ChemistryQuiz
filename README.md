@@ -23,7 +23,13 @@ Nach Quelländerungen erneut bauen. `dist/` ist generiert und wird nicht eingech
 
 **Lernen** startet ohne Wertung mit dem vollständigen Periodensystem. Ein Klick
 zeigt Name, Symbol, Ordnungszahl, Periode, Gruppe, einen kurzen Lerntext und einen
-Wikipedia-Link. Die Farben markieren Elementfamilien. Auf kleinen Bildschirmen
+Wikipedia-Link. Die Farben markieren Elementfamilien. Kleine, lokal gespeicherte
+Fotos ergänzen den Steckbrief. Für die Elemente 1–99 sind Fotos enthalten; die
+Elemente 100–118 zeigen einen ausdrücklichen Platzhalter. Die Bilder zeigen meist
+Proben des Elements. Verbindungen, Mineralien, gekühlte Gase und Gasentladungen
+sind ausdrücklich beschriftet. Bildunterschrift und aufklappbarer Bildnachweis nennen
+Motiv, Urheber, Quelle und Lizenz. Auch die Fotos sind offline verfügbar.
+Auf kleinen Bildschirmen
 bleibt die Anordnung erhalten und lässt sich vertikal und horizontal scrollen. Alle Elemente
 sind per Tab erreichbar und mit Enter oder Leertaste auswählbar. Pfeiltasten
 wechseln zwischen Elementen in der jeweiligen Richtung.
@@ -44,7 +50,12 @@ bleibt die Frage in einer angehefteten linken Spalte sichtbar, während du durch
 das Periodensystem scrollst. Die Tabelle lässt sich unabhängig von der Infobox
 vertikal und horizontal scrollen; ihr Scrollbereich ist auf 65 % der Fensterhöhe
 begrenzt, auch auf kleinen Bildschirmen. Auf Bildschirmen bis 760 Pixel Breite
-sind Tabelle und Infobox untereinander angeordnet. Bei wenig Fensterhöhe lässt sich die linke Spalte
+sind Tabelle und Infobox untereinander angeordnet. Sobald ein Element ausgewählt
+ist, erhält die Tabelle 50 % der aktuellen Fensterhöhe. Die kompakte Infobox mit
+Foto neben der Überschrift scrollt darunter unabhängig; auch ausgeklappte
+Bildnachweise bleiben innerhalb der verfügbaren Höhe. Die Auswahl hält die Tabelle im Blick und
+setzt den Scrollstand der Infobox bei einem anderen Element zurück.
+Bei wenig Fensterhöhe lässt sich die linke Spalte
 unabhängig scrollen.
 
 Nur die erste gültige Antwort zählt. Rückmeldung nennt Name, Symbol und Ordnungszahl;

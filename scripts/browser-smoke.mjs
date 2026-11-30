@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ELEMENTS } from '../src/elements.js';
+import { ELEMENT_IMAGES } from '../src/element-images.js';
 import { questionText } from '../src/game.js';
 
 const base = process.argv[2] || 'http://localhost:8000/';
@@ -66,6 +67,23 @@ try {
   await cdp('Page.navigate', { url: base });
   await wait(`document.querySelectorAll('.element').length===118`);
   await wait(`Boolean(navigator.serviceWorker.controller)`);
+  for (const [number, photo] of Object.entries(ELEMENT_IMAGES).filter(([, image]) => image.src)) {
+    await click(`.element[data-number="${number}"]`);
+    await wait(`!document.getElementById('elementImage').hidden && document.getElementById('elementImage').naturalWidth>0`);
+    assert.equal(await evaluate(`document.getElementById('elementImage').getAttribute('src')`), photo.src);
+    assert.equal(await evaluate(`document.getElementById('elementImageCaption').textContent`), photo.caption);
+  }
+  await evaluate(`window.oldElementImage=document.getElementById('elementImage')`);
+  await click('.element[data-number="118"]');
+  await evaluate(`window.oldElementImage.dispatchEvent(new Event('load'));window.oldElementImage.dispatchEvent(new Event('error'));delete window.oldElementImage`);
+  assert.equal(await evaluate(`document.getElementById('elementImagePlaceholder').hidden`), false);
+  assert.ok((await evaluate(`document.getElementById('elementImageCaption').textContent`)).includes('Oganesson'));
+  await click('.element[data-number="6"]');
+  await wait(`!document.getElementById('elementImage').hidden`);
+  await evaluate(`document.getElementById('elementImage').src='data:image/webp,invalid'`);
+  await wait(`document.getElementById('elementImage').hidden && !document.getElementById('elementImagePlaceholder').hidden`);
+  assert.ok((await evaluate(`document.getElementById('elementImageCaption').textContent`)).includes('nicht geladen'));
+  await click('.element[data-number="2"]');
   assert.equal(await evaluate(`document.getElementById('pool').value`), 'first20');
   await evaluate(`document.querySelector('.element[data-number="1"]').focus()`);
   await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight' });
@@ -111,8 +129,42 @@ try {
     assert.equal(await cellVisible(102), true, 'arrow navigation reveals the focused bottom-row element');
     await click('.element[data-number="2"]');
   }
+  for (const [width, height] of [[390, 844], [320, 568], [640, 360]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+    await click('.element[data-number="35"]');
+    await wait(`!document.getElementById('elementImage').hidden`);
+    assert.equal(await evaluate(`(()=>{
+      const image=document.getElementById('elementImage'), frame=image.parentElement;
+      return image.clientWidth<=frame.clientWidth && image.clientHeight<=frame.clientHeight;
+    })()`), true, 'thumbnail fits inside its compact frame');
+    const layout = () => evaluate(`(()=>{
+      const table=document.getElementById('tableScroll').getBoundingClientRect();
+      const info=document.getElementById('elementInfo').getBoundingClientRect();
+      return {tableVisible:Math.min(innerHeight,table.bottom)-Math.max(0,table.top),infoBottom:info.bottom,infoHeight:info.height};
+    })()`);
+    const compact = await layout();
+    assert.ok(compact.tableVisible >= height / 2 - 1, `table retains half the viewport at ${width}x${height}`);
+    assert.ok(compact.infoBottom <= height + 1, 'profile fits below the visible table');
+    await evaluate(`document.getElementById('elementImageCredits').open=true`);
+    const expanded = await layout();
+    assert.equal(expanded.tableVisible, compact.tableVisible, 'expanding credits does not displace the table');
+    assert.ok(expanded.infoBottom <= height + 1, 'expanded credits stay within the available profile height');
+    const before = await scrollState();
+    await evaluate(`document.getElementById('elementInfo').scrollTop=10000`);
+    assert.ok(await evaluate(`document.getElementById('elementInfo').scrollTop>0`), 'long profile scrolls internally');
+    assert.deepEqual(await scrollState(), before, 'scrolling the profile leaves page and table in place');
+    await click('.element[data-number="61"]');
+    assert.equal(await evaluate(`document.getElementById('elementInfo').scrollTop`), 0, 'new selection starts at the top of the profile');
+    await click('.element[data-number="35"]');
+    const screenshot = await cdp('Page.captureScreenshot', { format: 'png' });
+    await writeFile(join(tmpdir(), `chemistryquiz-compact-${width}.png`), Buffer.from(screenshot.data, 'base64'));
+  }
   for (const width of [1440, 390, 320]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 500 });
+    await click('.element[data-number="6"]');
+    await wait(`!document.getElementById('elementImage').hidden`);
+    assert.equal(await evaluate(`document.getElementById('elementImage').getBoundingClientRect().width <= 160`), true);
+    await click('.element[data-number="2"]');
     assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true, `no page overflow at ${width}px`);
     if (width < 500) {
       assert.equal(await evaluate(`document.getElementById('tableScroll').scrollWidth > document.getElementById('tableScroll').clientWidth`), true);
@@ -239,6 +291,8 @@ try {
   const saved = await attempts();
   const denied = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(window,'localStorage',{get(){throw Error('storage denied for smoke test')}});` });
   await cdp('Page.reload'); await wait(`document.querySelectorAll('.element').length===118`);
+  await click('.element[data-number="6"]');
+  await wait(`!document.getElementById('elementImage').hidden && document.getElementById('elementImage').naturalWidth>0`);
   await click('[data-mode="symbol"]'); await click('#autoNext'); await click('#start'); await answer('symbol');
   assert.ok((await evaluate(`document.getElementById('storageStatus').textContent`)).includes('Sitzung'), 'blocked storage shows a warning while the quiz works');
   await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: denied.identifier });

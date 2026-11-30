@@ -97,6 +97,14 @@ try {
     await cdp('Page.navigate', { url: `${base}?offline-test=1` });
     await ready();
     assert.equal(await evaluate(`localStorage.getItem('pwa-test-preserve')`), 'saved');
+    await click('.element[data-number="6"]');
+    await wait(`!document.querySelector('#elementImage').hidden && document.querySelector('#elementImage').naturalWidth>0`);
+    assert.equal(await evaluate(`document.querySelector('#elementImage').getAttribute('src')`), 'images/elements/6.webp');
+    for (const number of [2, 61, 87, 96]) {
+      await click(`.element[data-number="${number}"]`);
+      await wait(`!document.querySelector('#elementImage').hidden && document.querySelector('#elementImage').naturalWidth>0`);
+      assert.equal(await evaluate(`document.querySelector('#elementImage').getAttribute('src')`), `images/elements/${number}.webp`);
+    }
     await click('.element[data-number="118"]');
     assert.equal(await evaluate(`document.querySelector('#elementName').textContent`), 'Oganesson');
     for (const topic of ['find', 'symbol', 'number']) {

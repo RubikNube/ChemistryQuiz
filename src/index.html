@@ -53,8 +53,12 @@
         <p id="feedback" role="status" aria-live="polite"></p><p id="correctionFeedback" class="muted" role="status"></p>
         <button id="next" hidden>Weiter</button>
       </section>
-      <section id="elementInfo" class="panel elementInfo" aria-labelledby="elementName" hidden>
+      <section id="elementInfo" class="panel elementInfo" aria-labelledby="elementName" tabindex="0" hidden>
         <div class="elementIdentity"><div id="elementTile" class="profileTile"><span id="elementNumber"></span><strong id="elementSymbol"></strong></div><div><span id="elementCategory" class="eyebrow"></span><h2 id="elementName"></h2></div></div>
+        <figure class="elementPhoto">
+          <div class="elementPhotoFrame"><img id="elementImage" width="160" height="110" decoding="async" hidden><span id="elementImagePlaceholder">Kein Foto</span></div>
+          <figcaption><span id="elementImageCaption"></span><details id="elementImageCredits" hidden><summary>Bildnachweis</summary><span id="elementImageAuthor"></span> · <a id="elementImageSource" target="_blank" rel="noopener noreferrer">Original</a> · <a id="elementImageLicense" target="_blank" rel="noopener noreferrer"></a></details></figcaption>
+        </figure>
         <dl><div><dt>Ordnungszahl / Protonen</dt><dd id="detailNumber"></dd></div><div><dt>Periode</dt><dd id="detailPeriod"></dd></div><div><dt>Gruppe</dt><dd id="detailGroup"></dd></div></dl>
         <p id="elementFact"></p><a id="wikipedia" target="_blank" rel="noopener noreferrer">Mehr auf Wikipedia</a>
       </section>

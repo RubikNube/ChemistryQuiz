@@ -2,6 +2,7 @@ import { ELEMENTS, BY_NUMBER, POOLS, CATEGORIES, elementsInPool } from './elemen
 import { TOPICS, AUTO_DELAY, allowedCounts, createGame, createPractice, currentQuestion, questionText, answerGame, advanceGame, score, poolLabel } from './game.js';
 import { createLearningStore } from './storage.js';
 import { createPeriodicTable } from './table.js';
+import { ELEMENT_IMAGES } from './element-images.js';
 
 const $ = id => document.getElementById(id);
 const store = createLearningStore();
@@ -25,9 +26,11 @@ function refillCounts() {
   $('count').value = counts.includes(previous) ? String(previous) : String(total);
 }
 refillCounts();
+let profileNumber = null;
 function showProfile(number) {
   const element = BY_NUMBER.get(number);
   $('elementInfo').hidden = !element;
+  document.body.classList.toggle('profileVisible', Boolean(element));
   if (!element) return;
   $('elementTile').dataset.category = element.category;
   $('elementNumber').textContent = element.number;
@@ -39,6 +42,39 @@ function showProfile(number) {
   $('detailGroup').textContent = element.group ?? 'Separate Reihe';
   $('elementFact').textContent = element.fact;
   $('wikipedia').href = element.wikipedia;
+  if (profileNumber !== number) {
+    profileNumber = number;
+    $('elementInfo').scrollTop = 0;
+    const photo = ELEMENT_IMAGES[number];
+    const image = document.createElement('img');
+    image.id = 'elementImage';
+    image.width = 160; image.height = 110; image.decoding = 'async';
+    image.hidden = true;
+    $('elementImage').replaceWith(image);
+    $('elementImagePlaceholder').hidden = false;
+    $('elementImageCaption').textContent = photo.caption;
+    $('elementImageCredits').hidden = photo.kind === 'placeholder';
+    $('elementImageCredits').open = false;
+    if (photo.src) {
+      image.alt = photo.alt;
+      $('elementImageAuthor').textContent = photo.author;
+      $('elementImageSource').href = photo.source;
+      $('elementImageLicense').textContent = photo.license;
+      $('elementImageLicense').href = photo.licenseFile ?? photo.licenseUrl;
+      image.addEventListener('load', () => {
+        if ($('elementImage') !== image) return;
+        image.hidden = false;
+        $('elementImagePlaceholder').hidden = true;
+      });
+      image.addEventListener('error', () => {
+        if ($('elementImage') !== image) return;
+        image.hidden = true;
+        $('elementImagePlaceholder').hidden = false;
+        $('elementImageCaption').textContent = 'Das Probenfoto konnte nicht geladen werden.';
+      });
+      image.src = photo.src;
+    }
+  }
 }
 function refreshLearning() {
   $('reviewCount').textContent = `${store.openCount} offene Fehler · ${store.dueCount} fällig`;
@@ -153,7 +189,7 @@ function selectElement(number) {
     return;
   }
   selected = number; render(); table.reveal(number);
-  if (matchMedia('(max-width:760px)').matches) $('elementInfo').scrollIntoView({ block: 'nearest' });
+  if (matchMedia('(max-width:760px)').matches) $('tableSection').scrollIntoView({ block: 'start' });
 }
 function submit(number) {
   const answer = answerGame(game, number);
