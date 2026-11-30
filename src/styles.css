@@ -673,8 +673,13 @@ dialog::backdrop {
 [data-category=actinide] {
   --category:#d5a78b
 }
-/* Keep the question beside the table while the document scrolls, as in WorldQuiz. */
+/* Keep the sidebar beside an independently scrollable table, as in WorldQuiz. */
 @media(min-width:761px) {
+  .tableScroll {
+    max-height:65dvh;
+    overflow:auto;
+    overscroll-behavior:contain;
+  }
   .sidebar {
     position:sticky;
     top:16px;

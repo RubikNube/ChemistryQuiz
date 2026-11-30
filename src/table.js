@@ -65,11 +65,14 @@ export function createPeriodicTable(host, legend, onSelect) {
       }
     },
     reveal(number) {
-      // Scroll just the horizontal container; do not jump the whole document.
+      // Reveal within the table without moving the document or sidebar.
       const cell = cells.get(number), scroll = host.parentElement;
       if (!cell) return;
       const rect = cell.getBoundingClientRect(), viewport = scroll.getBoundingClientRect();
       if (rect.left < viewport.left || rect.right > viewport.right) scroll.scrollLeft += rect.left - viewport.left - viewport.width / 2 + rect.width / 2;
+      if (matchMedia('(min-width:761px)').matches && (rect.top < viewport.top || rect.bottom > viewport.top + scroll.clientHeight)) {
+        scroll.scrollTop += rect.top - viewport.top - scroll.clientHeight / 2 + rect.height / 2;
+      }
     },
   };
 }

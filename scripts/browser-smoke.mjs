@@ -74,10 +74,50 @@ try {
   await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', unmodifiedText: '\r', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
   await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter' });
   await wait(`document.getElementById('elementName').textContent==='Helium'`);
+  const scrollState = () => evaluate(`(()=>{
+    const sidebar=document.querySelector('.sidebar'), info=document.getElementById('elementInfo');
+    return {page:scrollY,sidebar:sidebar.scrollTop,infoTop:info.getBoundingClientRect().top};
+  })()`);
+  const cellVisible = number => evaluate(`(()=>{
+    const cell=document.querySelector('.element[data-number="${number}"]').getBoundingClientRect();
+    const table=document.getElementById('tableScroll'), viewport=table.getBoundingClientRect();
+    return cell.top>=viewport.top && cell.bottom<=viewport.top+table.clientHeight
+      && cell.left>=viewport.left && cell.right<=viewport.left+table.clientWidth;
+  })()`);
+  for (const [width, height] of [[1440, 900], [900, 600]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await evaluate(`document.getElementById('tableScroll').scrollIntoView({block:'end'});document.getElementById('tableScroll').scrollTop=0`);
+    await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
+    assert.equal(await evaluate(`document.getElementById('tableScroll').scrollHeight>document.getElementById('tableScroll').clientHeight`), true);
+    const before = await scrollState();
+    const point = await evaluate(`(()=>{const r=document.getElementById('tableScroll').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+Math.min(100,r.height/2)}})()`);
+    const wheel = () => cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', ...point, deltaX: 0, deltaY: 2000 });
+    await wheel();
+    await wait(`document.getElementById('tableScroll').scrollTop>0`);
+    await evaluate(`new Promise(resolve=>setTimeout(resolve,200))`);
+    assert.deepEqual(await scrollState(), before, `table wheel leaves page and infobox stationary at ${width}x${height}`);
+    await wheel();
+    await evaluate(`new Promise(resolve=>setTimeout(resolve,200))`);
+    assert.deepEqual(await scrollState(), before, 'wheel at table boundary does not scroll the page');
+    await click('.element[data-number="118"]');
+    assert.equal(await cellVisible(118), true, 'selection reveals bottom-right element');
+    await click('.element[data-number="1"]');
+    assert.equal(await cellVisible(1), true, 'selection reveals top-left element');
+    assert.equal((await scrollState()).page, before.page, 'revealing an element does not move the page');
+    await evaluate(`document.querySelector('.element[data-number="70"]').focus();document.getElementById('tableScroll').scrollTop=0`);
+    await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown' });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown' });
+    assert.equal(await evaluate(`document.activeElement.dataset.number`), '102');
+    assert.equal(await cellVisible(102), true, 'arrow navigation reveals the focused bottom-row element');
+    await click('.element[data-number="2"]');
+  }
   for (const width of [1440, 390, 320]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width < 500 });
     assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true, `no page overflow at ${width}px`);
-    if (width < 500) assert.equal(await evaluate(`document.getElementById('tableScroll').scrollWidth > document.getElementById('tableScroll').clientWidth`), true);
+    if (width < 500) {
+      assert.equal(await evaluate(`document.getElementById('tableScroll').scrollWidth > document.getElementById('tableScroll').clientWidth`), true);
+      assert.equal(await evaluate(`document.getElementById('tableScroll').scrollHeight === document.getElementById('tableScroll').clientHeight`), true, 'phone table has no internal vertical scrolling');
+    }
     assert.equal(await evaluate(`[...document.querySelectorAll('.modeCard strong')].every(e=>e.scrollWidth<=e.clientWidth)`), true, 'mode names fit within cards');
     const screenshot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
     const path = join(tmpdir(), `chemistryquiz-${width}.png`);
@@ -110,6 +150,7 @@ try {
     }
     await answer(topic, false);
     if (topic === 'find') {
+      assert.equal(await cellVisible(first), true, 'quiz feedback reveals the answer within the table');
       await evaluate(`window.scrollTo(0,document.documentElement.scrollHeight)`);
       await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
       assert.equal(await evaluate(`(()=>{const q=document.getElementById('questionBar').getBoundingClientRect();return q.top>=0&&q.bottom<=innerHeight})()`), true, 'desktop feedback and question stay visible after answering: '+JSON.stringify(await evaluate(`(()=>{const q=document.getElementById('questionBar'),s=document.querySelector('.sidebar');return {question:q.getBoundingClientRect().toJSON(),sidebar:s.getBoundingClientRect().toJSON(),scroll:s.scrollTop,height:innerHeight}})()`)));

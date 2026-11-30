@@ -41,7 +41,10 @@ Familienfilter verfügbar. Wasserstoff gehört nicht zum Alkalimetallfilter.
 Fragenanzahl: 5, 10, 15, 20 oder alle, soweit der Pool dies erlaubt.
 Ein Element wiederholt sich innerhalb einer normalen Runde nicht. Auf dem Desktop
 bleibt die Frage in einer angehefteten linken Spalte sichtbar, während du durch
-das Periodensystem scrollst. Bei wenig Fensterhöhe lässt sich die linke Spalte
+das Periodensystem scrollst. Die Tabelle lässt sich unabhängig von der Infobox
+vertikal und horizontal scrollen; ihr Scrollbereich ist auf 65 % der Fensterhöhe
+begrenzt. Auf Bildschirmen bis 760 Pixel Breite bleibt es beim seitlichen Scrollen
+und der untereinander angeordneten Ansicht. Bei wenig Fensterhöhe lässt sich die linke Spalte
 unabhängig scrollen.
 
 Nur die erste gültige Antwort zählt. Rückmeldung nennt Name, Symbol und Ordnungszahl;
