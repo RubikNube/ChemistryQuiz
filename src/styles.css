@@ -398,8 +398,9 @@ progress {
 }
 .tableScroll {
   max-width:100%;
-  overflow-x:auto;
-  overscroll-behavior-x:contain;
+  max-height:65dvh;
+  overflow:auto;
+  overscroll-behavior:contain;
   scrollbar-color:#526489 var(--bg);
   padding:6px 4px 14px
 }
@@ -675,11 +676,6 @@ dialog::backdrop {
 }
 /* Keep the sidebar beside an independently scrollable table, as in WorldQuiz. */
 @media(min-width:761px) {
-  .tableScroll {
-    max-height:65dvh;
-    overflow:auto;
-    overscroll-behavior:contain;
-  }
   .sidebar {
     position:sticky;
     top:16px;

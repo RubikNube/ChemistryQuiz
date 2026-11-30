@@ -116,7 +116,36 @@ try {
     assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true, `no page overflow at ${width}px`);
     if (width < 500) {
       assert.equal(await evaluate(`document.getElementById('tableScroll').scrollWidth > document.getElementById('tableScroll').clientWidth`), true);
-      assert.equal(await evaluate(`document.getElementById('tableScroll').scrollHeight === document.getElementById('tableScroll').clientHeight`), true, 'phone table has no internal vertical scrolling');
+      assert.equal(await evaluate(`document.getElementById('tableScroll').scrollHeight > document.getElementById('tableScroll').clientHeight`), true, 'phone table scrolls vertically');
+      await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
+      await evaluate(`document.getElementById('tableScroll').scrollIntoView({block:'end'});document.getElementById('tableScroll').scrollTop=0;document.getElementById('tableScroll').scrollLeft=0`);
+      await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
+      const before = await scrollState();
+      const point = await evaluate(`(()=>{const r=document.getElementById('tableScroll').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+      const swipe = async (deltaX, deltaY) => {
+        await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...point, id: 1 }] });
+        for (let step = 1; step <= 10; step++) {
+          await cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x + deltaX * step / 10, y: point.y + deltaY * step / 10, id: 1 }] });
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await evaluate(`new Promise(resolve=>setTimeout(resolve,300))`);
+      };
+      await swipe(0, -200);
+      await wait(`document.getElementById('tableScroll').scrollTop>0`);
+      assert.ok(await evaluate(`document.getElementById('tableScroll').scrollTop>0`), 'vertical touch swipe scrolls the phone table');
+      assert.deepEqual(await scrollState(), before, 'vertical touch swipe leaves page and infobox stationary');
+      await swipe(-100, 0);
+      await wait(`document.getElementById('tableScroll').scrollLeft>0`);
+      assert.ok(await evaluate(`document.getElementById('tableScroll').scrollLeft>0`), 'horizontal touch swipe scrolls the phone table');
+      await evaluate(`document.getElementById('tableScroll').scrollTop=document.getElementById('tableScroll').scrollHeight`);
+      await swipe(0, -200);
+      assert.deepEqual(await scrollState(), before, 'touch swipe at table boundary does not scroll the page');
+      await click('.element[data-number="118"]');
+      assert.equal(await cellVisible(118), true, 'phone selection reveals bottom-right element');
+      await click('.element[data-number="1"]');
+      assert.equal(await cellVisible(1), true, 'phone selection reveals top-left element');
+      await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
     }
     assert.equal(await evaluate(`[...document.querySelectorAll('.modeCard strong')].every(e=>e.scrollWidth<=e.clientWidth)`), true, 'mode names fit within cards');
     const screenshot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
