@@ -3,6 +3,7 @@ import { TOPICS, AUTO_DELAY, allowedCounts, createGame, createPractice, currentQ
 import { createLearningStore } from './storage.js';
 import { createPeriodicTable } from './table.js';
 import { ELEMENT_IMAGES } from './element-images.js';
+import { searchElements } from './search.js';
 
 const $ = id => document.getElementById(id);
 const store = createLearningStore();
@@ -15,6 +16,42 @@ for (const pool of POOLS) {
 }
 for (const [topic, label] of Object.entries(TOPICS)) $('progressTopic').append(option(topic, label));
 const table = createPeriodicTable($('periodicTable'), $('legend'), selectElement);
+function renderSearch() {
+  const query = $('searchInput').value;
+  const results = searchElements(query);
+  const searching = Boolean(query.trim());
+  $('clearSearch').hidden = !query;
+  $('searchResults').hidden = !results.length;
+  $('searchStatus').textContent = searching ? results.length
+    ? `${results.length} ${results.length === 1 ? 'Element gefunden' : 'Elemente gefunden'}. Wähle einen Treffer oder drücke Enter für den ersten.`
+    : 'Keine Elemente gefunden. Suche nach Name, Symbol oder Ordnungszahl.' : '';
+  $('searchResults').replaceChildren(...results.map(element => {
+    const item = document.createElement('li'), button = document.createElement('button');
+    button.type = 'button'; button.className = 'secondary';
+    button.textContent = `${element.number} · ${element.symbol} · ${element.name}`;
+    button.addEventListener('click', () => openSearchResult(element.number));
+    item.append(button); return item;
+  }));
+}
+function openSearchResult(number) {
+  if (active()) return;
+  selectElement(number);
+  document.querySelector(`.element[data-number="${number}"]`).focus({ preventScroll: true });
+}
+$('searchInput').addEventListener('input', renderSearch);
+$('searchInput').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing) {
+    event.preventDefault();
+    const [first] = searchElements($('searchInput').value);
+    if (first) openSearchResult(first.number);
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault(); $('searchInput').value = ''; renderSearch();
+  }
+});
+$('clearSearch').addEventListener('click', () => {
+  $('searchInput').value = ''; renderSearch(); $('searchInput').focus();
+});
 function stopTimer() { if (timer !== null) clearTimeout(timer); timer = null; }
 function selectedPool() { return $('pool').value; }
 function active() { return game && !game.finished; }
@@ -105,6 +142,8 @@ function render() {
   const question = currentQuestion(game), answer = question && game.answers[game.index];
   const playing = Boolean(active()), pending = playing && !answer;
   const normal = Object.hasOwn(TOPICS, mode);
+  $('elementSearch').hidden = playing;
+  if (playing && $('searchInput').value) { $('searchInput').value = ''; renderSearch(); }
   document.body.classList.toggle('quizActive', playing);
   document.body.classList.toggle('pendingFind', Boolean(pending && question.topic === 'find'));
   for (const card of document.querySelectorAll('[data-mode]')) {
@@ -196,7 +235,7 @@ function selectElement(number) {
     return;
   }
   selected = number; render(); table.reveal(number);
-  if (matchMedia('(max-width:760px)').matches) $('tableSection').scrollIntoView({ block: 'start' });
+  if (matchMedia('(max-width:760px)').matches) $('tableScroll').scrollIntoView({ block: 'start' });
 }
 function submit(number) {
   const answer = answerGame(game, number);

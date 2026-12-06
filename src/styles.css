@@ -24,7 +24,7 @@ body {
   color:var(--text);
   font-size:1rem
 }
-button,select {
+button,select,input[type=search] {
   font:inherit;
   min-height:44px;
   border-radius:8px;
@@ -50,7 +50,7 @@ button:disabled {
   color:var(--text);
   border:1px solid #526489
 }
-button:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible {
+button:focus-visible,select:focus-visible,input[type=search]:focus-visible,a:focus-visible,[tabindex]:focus-visible {
   outline:3px solid #fff;
   outline-offset:3px
 }
@@ -450,6 +450,50 @@ progress {
 }
 #tableHint {
   font-size:.875rem
+}
+.elementSearch {
+  display:block;
+  margin-bottom:16px
+}
+.elementSearch .field {
+  margin-bottom:7px
+}
+.searchControls {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px
+}
+.searchControls input {
+  flex:1;
+  min-width:0;
+  width:100%;
+  padding:10px 12px;
+  background:var(--bg);
+  color:var(--text);
+  border:1px solid #526489
+}
+.searchControls input::placeholder {
+  color:var(--muted)
+}
+#searchStatus {
+  font-size:.875rem;
+  margin:8px 0
+}
+#searchStatus:empty {
+  display:none
+}
+.searchResults {
+  list-style:none;
+  padding:4px;
+  margin:8px 0 0;
+  display:grid;
+  gap:6px;
+  max-height:220px;
+  overflow:auto
+}
+.searchResults button {
+  width:100%;
+  text-align:left
 }
 .tableScroll {
   max-width:100%;

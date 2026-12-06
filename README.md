@@ -33,6 +33,12 @@ Auf kleinen Bildschirmen
 bleibt die Anordnung erhalten und lässt sich vertikal und horizontal scrollen. Alle Elemente
 sind per Tab erreichbar und mit Enter oder Leertaste auswählbar. Pfeiltasten
 wechseln zwischen Elementen in der jeweiligen Richtung.
+Über **Element suchen** findest du Elemente nach deutschem Namen, Symbol oder
+exakter Ordnungszahl. Die Suche ignoriert Groß-/Kleinschreibung und Akzente und
+zeigt auch Teiltreffer; exakte Namen und Symbole stehen zuerst. Ein Klick auf einen
+Treffer oder Enter im Suchfeld öffnet den Steckbrief und zeigt das Element in der
+Tabelle. Escape oder **Suche löschen** leert die Suche. Während einer Quizrunde
+ist die Suche ausgeblendet und wird geleert.
 
 - **Elemente finden**: Ein deutscher Elementname wird genannt. Wähle die passende
   Tabellenzelle. Namen sind bis zur Antwort auch in den zugänglichen Beschriftungen

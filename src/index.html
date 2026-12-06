@@ -72,6 +72,12 @@
       <section id="tableSection" class="panel tablePanel" aria-labelledby="tableTitle">
         <div class="tableHeader"><div><span class="eyebrow">INTERAKTIVES PERIODENSYSTEM</span><h2 id="tableTitle">Die Bausteine unserer Welt</h2></div><span class="tableBadge">118 Elemente</span></div>
         <p id="tableHint" class="muted">Gruppen stehen in Spalten, Perioden in Zeilen. Du kannst die Tabelle unabhängig von der Infobox nach oben, unten und seitlich scrollen – auch auf kleinen Bildschirmen.</p>
+        <search id="elementSearch" class="elementSearch" aria-label="Elementsuche">
+          <label class="field" for="searchInput">Element suchen</label>
+          <div class="searchControls"><input id="searchInput" type="search" placeholder="Name, Symbol oder Ordnungszahl" autocomplete="off" aria-controls="searchResults" aria-describedby="searchStatus"><button id="clearSearch" class="secondary" type="button" hidden>Suche löschen</button></div>
+          <p id="searchStatus" class="muted" role="status"></p>
+          <ul id="searchResults" class="searchResults" aria-label="Suchergebnisse" hidden></ul>
+        </search>
         <div id="tableScroll" class="tableScroll" tabindex="0" role="region" aria-label="Periodensystem, scrollbar" aria-describedby="tableHint"><div id="periodicTable" class="periodicTable"></div></div>
       </section>
     </div>

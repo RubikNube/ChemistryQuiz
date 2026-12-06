@@ -94,6 +94,28 @@ try {
   await cdp('Page.navigate', { url: base });
   await wait(`document.querySelectorAll('.element').length===118`);
   await wait(`Boolean(navigator.serviceWorker.controller)`);
+  const search = query => evaluate(`document.getElementById('searchInput').value=${JSON.stringify(query)};document.getElementById('searchInput').dispatchEvent(new Event('input'))`);
+  await search(' fe ');
+  assert.equal(await evaluate(`document.querySelector('#searchResults button').textContent`), '26 · Fe · Eisen');
+  await click('#searchResults button');
+  assert.equal(await evaluate(`document.getElementById('elementName').textContent`), 'Eisen');
+  assert.equal(await evaluate(`document.activeElement.dataset.number`), '26');
+  await search('118');
+  await evaluate(`document.getElementById('searchInput').focus()`);
+  await key('Enter');
+  assert.equal(await evaluate(`document.getElementById('elementName').textContent`), 'Oganesson');
+  assert.equal(await evaluate(`document.activeElement.dataset.number`), '118');
+  await search('unknown');
+  assert.equal(await evaluate(`document.getElementById('searchResults').hidden`), true);
+  assert.ok((await evaluate(`document.getElementById('searchStatus').textContent`)).includes('Keine Elemente'));
+  await evaluate(`document.getElementById('searchInput').focus()`);
+  await key('Escape');
+  assert.equal(await evaluate(`document.getElementById('searchInput').value`), '');
+  await search('stoff');
+  assert.equal(await evaluate(`document.querySelectorAll('#searchResults button').length`), 4);
+  await click('#clearSearch');
+  assert.equal(await evaluate(`document.activeElement.id`), 'searchInput');
+  assert.equal(await evaluate(`document.getElementById('searchStatus').textContent`), '');
   for (const [number, photo] of Object.entries(ELEMENT_IMAGES).filter(([, image]) => image.src)) {
     await click(`.element[data-number="${number}"]`);
     await wait(`!document.getElementById('elementImage').hidden && document.getElementById('elementImage').naturalWidth>0`);
@@ -269,6 +291,7 @@ try {
     await click(`[data-mode="${topic}"]`); await choose('count', 5);
     if (await evaluate(`document.getElementById('autoNext').checked`)) await click('#autoNext');
     await click('#start');
+    assert.equal(await evaluate(`document.getElementById('elementSearch').hidden`), true, 'search is unavailable during quiz rounds');
     const first = await target(topic);
     if (topic === 'find') {
       for (const [width, height] of [[1440, 900], [900, 600]]) {
