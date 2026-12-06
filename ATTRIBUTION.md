@@ -53,6 +53,38 @@ sowie die vollständigen ausgelagerten Lanthanoid- und Actinoidreihen.
 Die Begriffe Lanthanoide/Actinoide werden für die häufig auch als
 Lanthanide/Actinide bezeichneten Reihen verwendet.
 
+## Chemie verstehen: Lerntexte und Molekülmodelle
+
+Die sechs Lektionen in `src/lessons.js`, ihre Fragen, Antworterklärungen und die
+SVG-Diagramme in `src/diagrams/` wurden für ChemistryQuiz erstellt und stehen
+unter GPL-3.0-or-later. Es wurden keine Lehrbuchtexte übersetzt oder Grafiken
+übernommen. Fachlicher Abgleich: 6. Dezember 2026. Referenzen stehen auch direkt
+in jeder Lektion und werden nicht zur Laufzeit abgerufen:
+
+- OpenStax Chemistry 2e: [Atomaufbau](https://openstax.org/books/chemistry-2e/pages/2-3-atomic-structure-and-symbolism),
+  [Formeln](https://openstax.org/books/chemistry-2e/pages/2-4-chemical-formulas),
+  [ionische und molekulare Verbindungen](https://openstax.org/books/chemistry-2e/pages/2-6-ionic-and-molecular-compounds),
+  [Ionenbindung](https://openstax.org/books/chemistry-2e/pages/7-1-ionic-bonding),
+  [kovalente Bindung](https://openstax.org/books/chemistry-2e/pages/7-2-covalent-bonding).
+- OpenStax Chemistry 2e: [Molekülform und Polarität](https://openstax.org/books/chemistry-2e/pages/7-6-molecular-structure-and-polarity),
+  [zwischenmolekulare Kräfte](https://openstax.org/books/chemistry-2e/pages/10-1-intermolecular-forces),
+  [Festkörper](https://openstax.org/books/chemistry-2e/pages/10-5-the-solid-state-of-matter),
+  [Kohlenwasserstoffe](https://openstax.org/books/chemistry-2e/pages/20-1-hydrocarbons),
+  [Alkohole und Ether](https://openstax.org/books/chemistry-2e/pages/20-2-alcohols-and-ethers).
+- OpenStax Biology 2e: [Kohlenhydrate](https://openstax.org/books/biology-2e/pages/3-2-carbohydrates),
+  [Zellatmung](https://openstax.org/books/biology-2e/pages/7-introduction).
+- NOAA: [The Atmosphere](https://www.noaa.gov/jetstream/atmosphere), für die
+  ungefähren Volumenanteile von Stickstoff und Sauerstoff in trockener Luft.
+
+Modellkonventionen: Kreise mit Elementsymbolen bezeichnen Atome, ein bis drei
+Striche Einfach-, Doppel- oder Dreifachbindungen. Farben sind lediglich eine
+Lesehilfe; Beschriftungen und Textbeschreibungen tragen dieselbe Information.
+Die Zeichnungen zeigen keine maßstäblichen Atomgrößen oder Bindungslängen und
+keine vollständigen Elektronenhüllen. Die Wasserzeichnung ist gewinkelt, CO₂
+linear. Die flachen Methan- und Ethanolzeichnungen zeigen die Verknüpfungen;
+Methans tetraedrische Raumform wird ausdrücklich im Text beschrieben.
+Kochsalz wird als Ionengitter erklärt, nicht als abgegrenztes NaCl-Molekül.
+
 ## Elementfotos
 
 Für die Elemente 1–99 sind 99 lokal gespeicherte Wikimedia-Commons-Fotos enthalten.

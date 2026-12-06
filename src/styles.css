@@ -1089,3 +1089,30 @@ dialog::backdrop {
     transition:none!important
   }
 }
+
+/* Guided chemistry lessons use the available width without the element sidebar. */
+.lessonReading .workspace { grid-template-columns:minmax(0,1fr) }
+.lessonArea { padding:clamp(18px,4vw,40px) }
+.lessonArea > h2 { font-size:clamp(1.6rem,3vw,2.2rem); margin-bottom:.4rem }
+.lessonLead { color:var(--muted); font-size:1.15rem }
+.lessonGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:18px; margin:24px 0 }
+.lessonCard { border:1px solid var(--border); border-radius:12px; padding:22px; background:var(--bg); display:flex; flex-direction:column; align-items:flex-start }
+.lessonCard h3 { margin:.6rem 0 0 }
+.lessonCard button { margin-top:auto }
+.lessonSection { max-width:76ch; margin:2rem auto; scroll-margin-top:24px }
+.lessonSection p { line-height:1.8 }
+.moleculeDiagram { margin:20px 0; padding:18px; border:1px solid var(--border); border-radius:12px; background:var(--bg) }
+.moleculeDiagram img { display:block; width:100%; max-width:420px; height:auto; margin:auto }
+.moleculeDiagram figcaption { color:var(--muted); font-size:.9rem; margin-top:12px }
+.lessonMore,.lessonSources { max-width:76ch; margin:20px auto; padding:14px; border:1px solid var(--border); border-radius:8px }
+.lessonMore summary,.lessonSources summary { cursor:pointer; font-weight:650 }
+#startLessonChecks { display:block; margin:28px auto 0 }
+#mistakeList li { margin-bottom:18px }
+#mistakeList button { margin-top:8px }
+.lessonCheck .workspace { grid-template-columns:minmax(0,1fr); max-width:900px; margin-inline:auto }
+.lessonCheck .sidebar { position:static; max-height:none; overflow:visible }
+.lessonCheck .sidebar .questionBar h2 { font-size:clamp(1.25rem,3vw,1.8rem) }
+.lessonCheck .sidebar .choices { grid-template-columns:minmax(0,1fr) }
+@media (min-width:761px) {
+  .lessonCheck .sidebar .choices { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}

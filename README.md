@@ -1,7 +1,7 @@
 # ChemistryQuiz
 
-Eine deutschsprachige Lernanwendung für das Periodensystem: alle 118 Elemente
-entdecken, Namen zuordnen, Elementsymbole und Ordnungszahlen üben.
+Eine deutschsprachige Lernanwendung für Chemie: alle 118 Elemente entdecken,
+Namen, Symbole und Ordnungszahlen üben und Moleküle im Alltag verstehen.
 Technik und Gestaltung orientieren sich an WorldQuiz: HTML, CSS und JavaScript,
 keine npm-Abhängigkeiten, kein Backend und kein Konto.
 
@@ -21,7 +21,7 @@ Nach Quelländerungen erneut bauen. `dist/` ist generiert und wird nicht eingech
 
 ## Lernen und spielen
 
-**Lernen** startet ohne Wertung mit dem vollständigen Periodensystem. Ein Klick
+**Elemente entdecken** startet ohne Wertung mit dem vollständigen Periodensystem. Ein Klick
 zeigt Name, Symbol, Ordnungszahl, Periode, Gruppe, einen kurzen Lerntext und einen
 Wikipedia-Link. Die Farben markieren Elementfamilien. Kleine, lokal gespeicherte
 Fotos ergänzen den Steckbrief. Für die Elemente 1–99 sind Fotos enthalten; die
@@ -83,15 +83,42 @@ des bereits aktiven Modus verändert die Runde nicht. Neuladen verwirft die Rund
 behält aber bereits gespeicherte Antworten. Die Einstellungen starten nach dem
 Neuladen wieder mit ihren Standardwerten.
 
+## Chemie verstehen
+
+**Chemie verstehen** bietet sechs frei zugängliche Lektionen für erwachsene
+Einsteiger: Atome/Elemente/Moleküle, Bindungen, Formeln, Wasser, Luft und
+Kohlenstoff im Alltag. Die vorgeschlagene Reihenfolge ist optional. Jede Lektion
+enthält Lernziele, drei kurze Abschnitte, Alltagserklärungen, beschriftete
+2D-Molekülmodelle, aufklappbare Vertiefung und Quellenlinks. Die Modelle sind
+vereinfachte eigene SVG-Zeichnungen; Atomgrößen und Bindungslängen sind nicht
+maßstäblich. Texte beschreiben die Modelle zusätzlich ohne Farbabhängigkeit.
+
+**Wissen prüfen** stellt drei Fragen mit je vier gemischten Antwortmöglichkeiten.
+Nur die erste Antwort zählt. Jede Auswahl erhält eine Erklärung; **Weiter**
+geht manuell zur nächsten Frage. Während der Checks bleiben die Lektion und
+das Periodensystem verborgen. Im Ergebnis lassen sich Fehler erneut üben,
+zugehörige Erklärungen nachlesen und weitere Lektionen öffnen.
+
+**Abgeschlossen** bedeutet, dass alle drei Fragen beantwortet wurden, unabhängig
+von der Punktzahl. Die zuletzt erreichte Punktzahl wird getrennt angezeigt;
+Fehler bleiben im gemeinsamen Wiederholungssystem. Wiederholungen verändern
+nicht die Teilnahmeanzeige. Lektionen vergeben keine persönlichen Rekorde.
+Nach dem ersten Öffnen einer Lektion startet die App beim Neuladen in der
+Lektionsübersicht mit **Weiterlernen**. Angefangene Checks starten erneut;
+bereits gezählte Antworten bleiben erhalten. Alle Lektionen und Diagramme
+funktionieren offline; nur externe Quellenlinks brauchen Internet.
+
 ## Fortschritt und Wiederholungen
 
 Alles bleibt in diesem Browser. Themen werden getrennt gespeichert: Symbol und
-Ordnungszahl desselben Elements sind verschiedene Lernfragen. Antworten zählen
+Ordnungszahl desselben Elements sowie jede Lektionsfrage sind verschiedene Lernfragen. Antworten zählen
 sofort, auch wenn eine Runde später abgebrochen wird. **Lernfortschritt** zeigt
 Gesamtgenauigkeit, passende Antworten aus den letzten 100 Antworten, Abdeckung,
 normale und Übungsantworten, Fehler, Termine und bis zu 20 passende Runden aus den
 letzten 100 abgeschlossenen Runden. Abdeckung zählt ausprobierte Fragen, keine
-nachgewiesene Beherrschung. Themen- und Poolfilter sind unabhängig von der Runde.
+nachgewiesene Beherrschung. Der Inhaltsfilter zeigt alle Inhalte, nur Elemente, alle Lektionen oder eine einzelne
+Lektion. Themen- und Elementpoolfilter stehen in der Elementansicht zur Verfügung
+und sind unabhängig von der Runde. Die Teilnahme an Lektionen wird separat angezeigt.
 
 Falsche Antworten werden als Fehler gespeichert. Zwei aufeinanderfolgende richtige
 Antworten korrigieren einen Fehler. Danach folgen Wiederholungen nach **1, 3, 7,
@@ -102,7 +129,7 @@ Eine falsche Antwort startet die gesamte Folge neu. Frühe richtige Antworten
 ein Tag entspricht 24 Stunden. Maßgeblich ist die Geräteuhr; es gibt keine
 Benachrichtigungen.
 
-**Fehler & Wiederholen** mischt bis zu zehn Fragen aus allen Themen und Elementen:
+**Fehler & Wiederholen** mischt bis zu zehn Fragen aus allen Elementthemen und Lektionsfragen:
 zuerst Fehler ohne richtige Antwort, dann Fehler mit einer richtigen Antwort,
 dann die ältesten fälligen Wiederholungen. Gleiche Prioritäten werden gemischt.
 Der Fragensatz steht beim Start fest. Die Verfügbarkeit aktualisiert sich bei
@@ -118,7 +145,10 @@ aktuelle Auswahl oder insgesamt zurücksetzen; Lernstatistik und Fehler bleiben.
 Während einer Runde ist dies deaktiviert.
 
 localStorage verwendet versionierte Schlüssel `chemistryQuiz:progress`,
-`chemistryQuiz:mistakes` und `chemistryQuiz:records`. Ungültige gespeicherte Einträge
+`chemistryQuiz:mistakes` (je Version 2), `chemistryQuiz:records` und
+`chemistryQuiz:lessons` (je Version 1). Bestehende Version-1-Fortschritts- und
+Fehlerdaten werden beim Laden einzeln migriert; Zähler, Runden, Korrekturserien
+und Wiederholungstermine bleiben erhalten. Element-Rekordschlüssel bleiben gleich. Ungültige gespeicherte Einträge
 werden ignoriert. Falls Speicherung scheitert, arbeitet die App für die Sitzung
 weiter und zeigt einen Hinweis. Browserdaten löschen entfernt den Lernstand.
 WorldQuiz-Daten bleiben unverändert; es gibt keine Übernahme oder Synchronisierung.
@@ -164,7 +194,8 @@ npm run test:browser -- http://localhost:8000/ http://127.0.0.1:9224
 Der Browser-Smoke-Test verwendet das Chrome DevTools Protocol über die in Node
 enthaltene WebSocket-API; es sind keine Test-Abhängigkeiten erforderlich.
 Er prüft die drei Quizmodi, Antworten ohne verratende Beschriftungen, Ergebnisse,
-Fehlerübungen, Tastatur, mobile Darstellung, gespeicherten Fortschritt und Offline-Reload.
+Fehlerübungen, alle sechs Lektionen, gemischte Wiederholungen, Tastatur, mobile
+Darstellung, gespeicherten Fortschritt und Offline-Reload.
 Screenshots werden im System-Temporärverzeichnis gespeichert.
 
 `npm run test:pwa -- http://127.0.0.1:9224` startet zusätzlich einen temporären
@@ -175,8 +206,16 @@ Aktivierung nach Schließen aller App-Fenster sowie die Trennung der Caches.
 Dafür denselben separaten Chromium-Prozess verwenden; ein zusätzlicher Server
 ist für diesen Test nicht nötig.
 
-Elemente und eigene Lerntexte stehen in `src/elements.js`; Daten werden nicht zur
-Laufzeit aus dem Internet abgerufen. Änderungen gegen die verlinkten fachlichen
-Quellen prüfen und danach Datenprüfungen, Build und Browsercheck ausführen.
+Elemente und eigene Lerntexte stehen in `src/elements.js`; Lektionen mit stabilen
+Lektions-/Frage-IDs und fachlichen Quellen in `src/lessons.js`. Eigene Diagramme
+liegen in `src/diagrams/`; Bildbeschreibungen stehen in `src/lesson-view.js`.
+Fragen werden über `src/questions.js` gemeinsam aufgelöst. Die Speicherung
+unterscheidet `{ kind: 'element', topic, number }` und
+`{ kind: 'lesson', questionId }`. Veröffentlichte IDs bei Textkorrekturen beibehalten,
+damit Lernstand und Wiederholungen weiterhin zugeordnet werden können.
+Element- und Lektionsdaten werden nicht zur Laufzeit aus dem Internet abgerufen.
+Änderungen gegen die verlinkten fachlichen Quellen prüfen und danach Datenprüfungen,
+Build und Browsercheck ausführen.
+
 Siehe [ATTRIBUTION.md](ATTRIBUTION.md) für Quellen und Darstellungskonventionen.
 Lizenz: [GPL-3.0-or-later](LICENSE).

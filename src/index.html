@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1220">
-  <meta name="description" content="Entdecke alle 118 Elemente. Lerne Namen, Elementsymbole und Ordnungszahlen mit interaktiven Quizrunden und Wiederholungen.">
-  <title>ChemistryQuiz – Das Periodensystem entdecken</title>
+  <meta name="description" content="Entdecke Elemente, Moleküle und Chemie im Alltag mit Lektionen, Quizfragen und Wiederholungen.">
+  <title>ChemistryQuiz – Chemie entdecken</title>
   <link rel="icon" href="atom.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
@@ -16,14 +16,15 @@
 <a class="skipLink" href="#workspace">Zum Lernbereich</a>
 <main class="container">
   <header class="topbar">
-    <div><h1><img src="atom.svg" width="52" height="52" alt="">ChemistryQuiz</h1><p class="subtitle">118 Elemente. Eine Welt voller Entdeckungen.</p></div>
+    <div><h1><img src="atom.svg" width="52" height="52" alt="">ChemistryQuiz</h1><p class="subtitle">Elemente, Moleküle und die Chemie im Alltag.</p></div>
     <div class="headerTools"><button id="openProgress" class="secondary" type="button" aria-haspopup="dialog">Lernfortschritt</button><button id="installApp" class="secondary" hidden>App installieren</button></div>
   </header>
-  <div class="statusRow"><span class="eyebrow">DAS PERIODENSYSTEM ENTDECKEN</span><span id="offlineStatus" role="status"></span></div>
+  <div class="statusRow"><span class="eyebrow">CHEMIE ENTDECKEN</span><span id="offlineStatus" role="status"></span></div>
   <section class="modeSection" aria-labelledby="modeHeading">
     <h2 id="modeHeading">Was möchtest du lernen?</h2>
     <div id="modeCards" class="modeGrid">
-      <button class="modeCard selected" data-mode="learn" aria-pressed="true"><span class="cardIcon" aria-hidden="true">⚛</span><strong>Lernen</strong><span>Entdecke die Elemente in deinem Tempo.</span><small>Ohne Wertung</small></button>
+      <button class="modeCard selected" data-mode="learn" aria-pressed="true"><span class="cardIcon" aria-hidden="true">⚛</span><strong>Elemente entdecken</strong><span>Entdecke die Elemente in deinem Tempo.</span><small>Ohne Wertung</small></button>
+      <button class="modeCard" data-mode="chemistry" aria-pressed="false"><span class="cardIcon" aria-hidden="true">⚗</span><strong>Chemie verstehen</strong><span>Atome, Bindungen und Moleküle im Alltag.</span><small>6 Lektionen · mit Wissenschecks</small></button>
       <button class="modeCard" data-mode="find" aria-pressed="false"><span class="cardIcon" aria-hidden="true">⌖</span><strong>Elemente finden</strong><span>Finde das gesuchte Element im Periodensystem.</span><small data-best="find"></small></button>
       <button class="modeCard" data-mode="symbol" aria-pressed="false"><span class="cardIcon letterIcon" aria-hidden="true">Na</span><strong>Element&shy;symbole</strong><span>Welches Symbol gehört zu welchem Element?</span><small data-best="symbol"></small></button>
       <button class="modeCard" data-mode="number" aria-pressed="false"><span class="cardIcon letterIcon" aria-hidden="true">12</span><strong>Ordnungs&shy;zahlen</strong><span>Wie viele Protonen hat das Element?</span><small data-best="number"></small></button>
@@ -64,10 +65,11 @@
       </section>
     </aside>
     <div class="mainArea">
+      <section id="lessonArea" class="panel lessonArea" aria-labelledby="lessonHeading" hidden></section>
       <section id="results" class="panel results" aria-labelledby="resultTitle" hidden>
         <span class="eyebrow">RUNDE ABGESCHLOSSEN</span><h2 id="resultTitle" tabindex="-1"></h2><p id="recordMessage"></p><p id="resultSummary" class="muted"></p>
         <h3>Deine Fehler</h3><ol id="mistakeList"></ol><p id="perfect" hidden>Alles richtig – gut gemacht!</p>
-        <div class="actions"><button id="retry" hidden>Fehler wiederholen</button><button id="newRound" class="secondary">Neue Runde</button></div>
+        <div class="actions"><button id="retry" hidden>Fehler wiederholen</button><button id="newRound" class="secondary">Neue Runde</button><button id="nextLesson" class="secondary" hidden>Nächste Lektion</button><button id="lessonOverview" class="secondary" hidden>Alle Lektionen</button></div>
       </section>
       <section id="tableSection" class="panel tablePanel" aria-labelledby="tableTitle">
         <div class="tableHeader"><div><span class="eyebrow">INTERAKTIVES PERIODENSYSTEM</span><h2 id="tableTitle">Die Bausteine unserer Welt</h2></div><span class="tableBadge">118 Elemente</span></div>
@@ -97,7 +99,7 @@
 </dialog>
 <dialog id="progressDialog" aria-labelledby="progressTitle">
   <div class="dialogHeader"><div><span class="eyebrow">SCHRITT FÜR SCHRITT</span><h2 id="progressTitle">Dein Lernfortschritt</h2></div><button id="closeProgress" class="secondary" aria-label="Lernfortschritt schließen">Schließen</button></div>
-  <div class="progressFilters"><label class="field">Thema<select id="progressTopic"><option value="">Alle Themen</option></select></label><label class="field">Elementauswahl<select id="progressPool"><option value="all">Alle 118 Elemente</option></select></label></div>
+  <div class="progressFilters"><label class="field">Inhalte<select id="progressScope"><option value="">Alle Inhalte</option><option value="element">Elemente</option><option value="lesson">Alle Lektionen</option></select></label><label class="field">Thema<select id="progressTopic"><option value="">Alle Themen</option></select></label><label class="field">Elementauswahl<select id="progressPool"><option value="all">Alle 118 Elemente</option></select></label></div>
   <div id="progressContent"></div><p id="progressStorage" class="notice"></p>
   <button id="practiceFromProgress">Fehler &amp; Wiederholen öffnen</button>
 </dialog>

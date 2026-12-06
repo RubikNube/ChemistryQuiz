@@ -1,13 +1,17 @@
 import { ELEMENTS, BY_NUMBER, POOLS, CATEGORIES, elementsInPool } from './elements.js';
-import { TOPICS, AUTO_DELAY, allowedCounts, createGame, createPractice, currentQuestion, questionText, answerGame, advanceGame, score, poolLabel } from './game.js';
+import { TOPICS, AUTO_DELAY, allowedCounts, createGame, createLessonGame, createPractice, currentQuestion, questionText, answerGame, advanceGame, score, poolLabel } from './game.js';
 import { createLearningStore } from './storage.js';
 import { createPeriodicTable } from './table.js';
 import { ELEMENT_IMAGES } from './element-images.js';
 import { searchElements } from './search.js';
+import { LESSONS, LESSON_BY_ID, LESSON_QUESTIONS } from './lessons.js';
+import { isLesson, questionRef, questionLabel, questionTopic, correctOption, optionText, answerFeedback } from './questions.js';
+import { renderLessonView } from './lesson-view.js';
 
 const $ = id => document.getElementById(id);
 const store = createLearningStore();
-let mode = 'learn', game = null, selected = null, timer = null, transition = '', recordMessage = '';
+let lessonId = null;
+let mode = store.lessonState.lastLessonId ? 'chemistry' : 'learn', game = null, selected = null, timer = null, transition = '', recordMessage = '';
 const date = value => new Date(value).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 function option(value, label) { const node = document.createElement('option'); node.value = value; node.textContent = label; return node; }
 for (const pool of POOLS) {
@@ -15,6 +19,7 @@ for (const pool of POOLS) {
   if (pool.id !== 'all') $('progressPool').append(option(pool.id, pool.label));
 }
 for (const [topic, label] of Object.entries(TOPICS)) $('progressTopic').append(option(topic, label));
+for (const lesson of LESSONS) $('progressScope').append(option(`lesson:${lesson.id}`, lesson.title));
 const table = createPeriodicTable($('periodicTable'), $('legend'), selectElement);
 function renderSearch() {
   const query = $('searchInput').value;
@@ -130,8 +135,8 @@ function refreshLearning() {
   if (mode === 'correction' && !active()) {
     $('start').disabled = store.openCount + store.dueCount === 0;
     $('poolSummary').textContent = store.openCount + store.dueCount
-      ? `${store.openCount} offene Fehler · ${store.dueCount} fällige Wiederholungen. Bis zu 10 Fragen aus allen Elementen.`
-      : store.nextDueAt ? `Alles erledigt! Nächste Wiederholung: ${date(store.nextDueAt)}.` : 'Noch keine Fehler gespeichert. Starte zuerst ein Quiz.';
+      ? `${store.openCount} offene Fehler · ${store.dueCount} fällige Wiederholungen. Bis zu 10 Fragen aus Elementen und Lektionen.`
+      : store.nextDueAt ? `Alles erledigt! Nächste Wiederholung: ${date(store.nextDueAt)}.` : 'Noch keine Fehler gespeichert. Starte ein Quiz oder eine Lektion.';
   }
   const best = store.best(mode, selectedPool(), Number($('count').value));
   $('best').textContent = best === null ? 'Dein Rekord: noch keiner' : `Dein Rekord: ${best} von ${$('count').value}`;
@@ -142,6 +147,14 @@ function render() {
   const question = currentQuestion(game), answer = question && game.answers[game.index];
   const playing = Boolean(active()), pending = playing && !answer;
   const normal = Object.hasOwn(TOPICS, mode);
+  const reading = mode === 'chemistry' && !game;
+  document.body.classList.toggle('lessonReading', reading);
+  document.body.classList.toggle('lessonCheck', Boolean(isLesson(question) || (mode === 'chemistry' && game)));
+  $('workspace').querySelector('.sidebar').hidden = reading;
+  $('lessonArea').hidden = !reading;
+  if (reading) renderLessonView($('lessonArea'), lessonId, { ...store.lessonState, persistent: store.persistent }, { openLesson, startChecks, overview: showLessonOverview });
+  $('nextLesson').hidden = mode !== 'chemistry' || !game?.finished || LESSONS.at(-1).id === lessonId;
+  $('lessonOverview').hidden = mode !== 'chemistry' || !game?.finished;
   $('elementSearch').hidden = playing;
   if (playing && $('searchInput').value) { $('searchInput').value = ''; renderSearch(); }
   document.body.classList.toggle('quizActive', playing);
@@ -150,19 +163,19 @@ function render() {
     const chosen = card.dataset.mode === mode;
     card.classList.toggle('selected', chosen); card.setAttribute('aria-pressed', String(chosen));
   }
-  $('settingsTitle').textContent = TOPICS[mode] ?? (mode === 'learn' ? 'Lernen' : 'Fehler & Wiederholen');
-  $('poolField').hidden = mode === 'correction' || mode === 'learn';
+  $('settingsTitle').textContent = TOPICS[mode] ?? (mode === 'learn' ? 'Elemente entdecken' : mode === 'chemistry' ? 'Chemie verstehen' : 'Fehler & Wiederholen');
+  $('poolField').hidden = !normal;
   $('countField').hidden = !normal;
-  $('autoField').hidden = mode === 'learn';
+  $('autoField').hidden = mode === 'learn' || mode === 'chemistry' || isLesson(question);
   $('reviewHelp').hidden = mode !== 'correction';
   $('best').hidden = !normal;
   $('resetRecords').hidden = !normal;
   $('resetRecords').disabled = playing;
-  $('start').hidden = mode === 'learn' || playing || Boolean(game?.finished);
+  $('start').hidden = mode === 'learn' || mode === 'chemistry' || playing || Boolean(game?.finished);
   $('start').disabled = false;
   $('start').textContent = mode === 'correction' ? 'Übung starten' : 'Runde starten';
   $('restart').hidden = !playing;
-  $('poolSummary').textContent = mode === 'learn' ? 'Alle 118 Elemente zum Entdecken.' : `${elementsInPool(selectedPool()).length} Elemente · ${$('count').value} Fragen`;
+  $('poolSummary').textContent = mode === 'chemistry' ? `${LESSON_BY_ID.get(lessonId)?.title ?? 'Chemie verstehen'} · ${game?.questions.length ?? 3} Fragen` : mode === 'learn' ? 'Alle 118 Elemente zum Entdecken.' : `${elementsInPool(selectedPool()).length} Elemente · ${$('count').value} Fragen`;
   $('quizStats').hidden = !playing;
   $('results').hidden = !game?.finished;
   $('questionBar').hidden = Boolean(game?.finished);
@@ -174,39 +187,39 @@ function render() {
   $('feedback').className = '';
   $('correctionFeedback').textContent = '';
   $('questionCount').textContent = question ? `Frage ${game.index + 1} / ${game.questions.length}` : '';
-  $('questionTopic').textContent = question ? TOPICS[question.topic] : mode === 'learn' ? 'NEUGIER IST DER ANFANG' : $('settingsTitle').textContent;
+  $('questionBar').dataset.questionId = question?.questionId ?? '';
+  $('questionTopic').textContent = question ? questionTopic(question) : mode === 'learn' ? 'NEUGIER IST DER ANFANG' : $('settingsTitle').textContent;
   $('question').textContent = question ? questionText(question) : mode === 'learn' ? 'Welches Element interessiert dich?'
     : mode === 'correction' ? 'Aus Fehlern wird Wissen.' : 'Bereit für eine neue Entdeckung?';
   $('instructions').textContent = question ? question.topic === 'find'
-    ? 'Wähle das Element im Periodensystem. Die Namen sind während der Frage ausgeblendet.' : 'Wähle eine der vier Antworten. Das Periodensystem erscheint nach deiner Antwort.'
+    ? 'Wähle das Element im Periodensystem. Die Namen sind während der Frage ausgeblendet.' : isLesson(question) ? 'Wähle eine Antwort. Lies anschließend die Erklärung und gehe mit Weiter zur nächsten Frage.' : 'Wähle eine der vier Antworten. Das Periodensystem erscheint nach deiner Antwort.'
     : mode === 'learn' ? 'Wähle ein Element und lerne es näher kennen. Die Farben zeigen die Elementfamilien.'
-      : mode === 'correction' ? 'Übe gespeicherte Fehler und fällige Wiederholungen aus allen drei Themen.' : 'Wähle deine Elementauswahl und starte die Runde. Vorher kannst du die Elemente erkunden.';
-  $('tableSection').hidden = Boolean(pending && question.topic !== 'find');
+      : mode === 'correction' ? 'Übe gespeicherte Fehler und fällige Wiederholungen aus Elementen und Lektionen.' : 'Wähle deine Elementauswahl und starte die Runde. Vorher kannst du die Elemente erkunden.';
+  $('tableSection').hidden = mode === 'chemistry' || isLesson(question) || Boolean(pending && question.topic !== 'find');
+  document.querySelector('.tableHelp').hidden = mode === 'chemistry' || isLesson(question);
   if (question) {
     $('points').textContent = `${score(game)} richtig`;
     $('progressText').textContent = `${game.answers.length} von ${game.questions.length} beantwortet`;
     $('progress').value = game.answers.length; $('progress').max = game.questions.length;
     for (const number of question.options) {
-      const element = BY_NUMBER.get(number), button = document.createElement('button');
+      const button = document.createElement('button');
       button.className = 'choice'; button.dataset.answer = number;
-      button.textContent = question.topic === 'symbol' ? element.symbol : number;
+      button.textContent = optionText(question, number);
       button.disabled = Boolean(answer);
-      if (answer && number === question.number) button.classList.add('correct');
+      if (answer && number === correctOption(question)) button.classList.add('correct');
       if (answer && !answer.correct && number === answer.selected) button.classList.add('wrong');
       button.addEventListener('click', () => submit(number)); $('choices').append(button);
     }
   }
   if (answer) {
-    const target = BY_NUMBER.get(question.number), chosen = BY_NUMBER.get(answer.selected);
     $('feedback').className = answer.correct ? 'good' : 'bad';
-    $('feedback').textContent = `${answer.correct ? 'Richtig!' : 'Noch nicht richtig.'} ${target.name} hat das Symbol ${target.symbol} und die Ordnungszahl ${target.number}.`
-      + (answer.correct ? '' : ` Deine Auswahl: ${question.topic === 'number' ? chosen.number : question.topic === 'symbol' ? chosen.symbol : chosen.name}.`);
+    $('feedback').textContent = answerFeedback(question, answer);
     $('correctionFeedback').textContent = transition;
   }
-  const visibleProfile = mode === 'learn' || !pending;
+  const visibleProfile = mode !== 'chemistry' && !isLesson(question) && (mode === 'learn' || !pending);
   showProfile(visibleProfile ? selected : null);
   table.render({ concealed: Boolean(pending && question.topic === 'find'), pool: game?.pool ?? selectedPool(),
-    answering: Boolean(pending && question.topic === 'find'), selected: visibleProfile ? selected : null, answer });
+    answering: Boolean(pending && question.topic === 'find'), selected: visibleProfile ? selected : null, answer: isLesson(answer) ? null : answer });
   if (game?.finished) renderResults();
   refreshLearning();
 }
@@ -217,8 +230,22 @@ function focusQuestion() {
 }
 function setMode(nextMode) {
   if (mode === nextMode) return;
-  stopTimer(); mode = nextMode; game = null; selected = null; transition = ''; render();
+  stopTimer(); if (nextMode === 'chemistry') lessonId = null; mode = nextMode; game = null; selected = null; transition = ''; render();
   if (matchMedia('(max-width:760px)').matches) $('workspace').scrollIntoView({ block: 'start' });
+}
+function showLessonOverview() {
+  stopTimer(); game = null; selected = null; lessonId = null; render();
+  $('lessonHeading').focus();
+}
+function openLesson(id, sectionIndex = null) {
+  if (!LESSON_BY_ID.has(id)) return;
+  stopTimer(); game = null; selected = null; lessonId = id; store.openLesson(id); render();
+  const target = sectionIndex === null ? $('lessonHeading') : $(`lesson-section-${sectionIndex}`).querySelector('h3');
+  target.focus();
+}
+function startChecks() {
+  stopTimer(); selected = null; transition = ''; recordMessage = '';
+  game = createLessonGame(lessonId); render(); focusQuestion();
 }
 function startRound() {
   stopTimer(); selected = null; transition = ''; recordMessage = '';
@@ -241,12 +268,14 @@ function submit(number) {
   const answer = answerGame(game, number);
   if (!answer) return;
   transition = store.recordAnswer(answer, game.practice) ?? '';
-  selected = answer.number; render(); table.reveal(selected);
+  selected = answer.number;
+  if (mode === 'chemistry' && !game.practice && game.answers.length === game.questions.length) store.completeLesson(game);
+  render(); if (!isLesson(answer)) table.reveal(selected);
   // The chosen button may have been replaced during render; keep keyboard focus on a useful control.
   $('next').focus({ preventScroll: true });
   if (matchMedia('(max-width:760px)').matches) $('questionBar').scrollIntoView({ block: 'start' });
   else $('questionBar').scrollIntoView({ block: 'nearest' });
-  if ($('autoNext').checked && !document.hidden && !$('progressDialog').open && !$('elementImageDialog').open) timer = setTimeout(advance, AUTO_DELAY);
+  if (!isLesson(answer) && mode !== 'chemistry' && $('autoNext').checked && !document.hidden && !$('progressDialog').open && !$('elementImageDialog').open) timer = setTimeout(advance, AUTO_DELAY);
 }
 function advance() {
   stopTimer();
@@ -264,16 +293,23 @@ function renderResults() {
   $('recordMessage').textContent = recordMessage;
   $('resultSummary').textContent = game.practice
     ? `${store.openCount} offene Fehler · ${store.dueCount} Wiederholungen fällig. Künftige Termine findest du im Lernfortschritt.`
-    : `${TOPICS[game.mode]} · ${poolLabel(game.pool)}. Jede Antwort ist ein Schritt weiter.`;
+    : game.mode === 'chemistry' ? `${LESSON_BY_ID.get(game.lessonId).title} · Abgeschlossen. Offene Fehler bleiben zum Üben gespeichert.`
+      : `${TOPICS[game.mode]} · ${poolLabel(game.pool)}. Jede Antwort ist ein Schritt weiter.`;
   const mistakes = game.answers.filter(a => !a.correct);
   $('mistakeList').replaceChildren(...mistakes.map(answer => {
-    const target = BY_NUMBER.get(answer.number), chosen = BY_NUMBER.get(answer.selected), item = document.createElement('li');
-    item.textContent = `${TOPICS[answer.topic]}: ${target.name} – ${target.symbol}, ${target.number}. Deine Auswahl: ${answer.topic === 'number' ? chosen.number : answer.topic === 'symbol' ? chosen.symbol : chosen.name}.`;
+    const item = document.createElement('li');
+    item.textContent = `${questionLabel(answer)}: ${answerFeedback(answer, answer)}`;
+    if (isLesson(answer)) {
+      const data = LESSON_QUESTIONS.get(answer.questionId), lesson = LESSON_BY_ID.get(data.lessonId);
+      const link = document.createElement('button'); link.className = 'secondary small'; link.textContent = 'Erklärung nachlesen';
+      link.addEventListener('click', () => { mode = 'chemistry'; openLesson(lesson.id, data.sectionIndex); });
+      item.append(document.createElement('br'), link);
+    }
     return item;
   }));
   $('perfect').hidden = mistakes.length > 0;
   $('retry').hidden = !mistakes.length;
-  $('newRound').textContent = mode === 'correction' ? 'Neue Übungsrunde' : 'Neue Runde';
+  $('newRound').textContent = mode === 'correction' ? 'Neue Übungsrunde' : mode === 'chemistry' ? 'Lektion erneut lesen' : 'Neue Runde';
 }
 function metric(label, value) {
   const item = document.createElement('div'), title = document.createElement('dt'), content = document.createElement('dd');
@@ -289,20 +325,31 @@ function listSection(title, items, empty) {
   return section;
 }
 function renderProgress() {
-  const summary = store.summary({ topic: $('progressTopic').value, pool: $('progressPool').value });
+  const scope = $('progressScope').value;
+  const elements = scope === 'element';
+  $('progressTopic').closest('label').hidden = !elements;
+  $('progressPool').closest('label').hidden = !elements;
+  const summary = store.summary({ kind: elements ? 'element' : scope ? 'lesson' : '',
+    lessonId: scope.startsWith('lesson:') ? scope.slice(7) : '',
+    topic: elements ? $('progressTopic').value : '', pool: elements ? $('progressPool').value : '' });
   const percent = (correct, total) => total ? `${Math.round(correct / total * 100)} % (${correct}/${total})` : 'Noch keine Antworten';
   const metrics = document.createElement('dl'); metrics.className = 'progressMetrics';
   metrics.append(metric('Richtige Antworten insgesamt', percent(summary.correct, summary.attempts)),
     metric('Letzte 100 Antworten · gewählter Filter', percent(summary.recentCorrect, summary.recentAttempts)),
     metric('Ausprobierte Fragen', `${summary.covered} von ${summary.available}`),
     metric('Normale Antworten / Übungsantworten', `${summary.attempts - summary.practice} / ${summary.practice}`));
-  const label = q => `${TOPICS[q.topic]} · ${BY_NUMBER.get(q.number).name}`;
+  const label = questionLabel;
   const corrections = summary.mistakes.filter(e => e.status === 'correction');
   const reviews = summary.mistakes.filter(e => e.status === 'review').sort((a, b) => a.dueAt - b.dueAt);
-  $('progressContent').replaceChildren(metrics,
+  const completion = listSection('Lektionen · Teilnahme', LESSONS.filter(l => !scope.startsWith('lesson:') || l.id === scope.slice(7)).map(l => {
+    const result = store.lessonState.entries[l.id];
+    return `${l.title}: ${result ? `Abgeschlossen · zuletzt ${result.correct}/${result.total} richtig` : 'Noch nicht abgeschlossen'}`;
+  }), 'Noch keine Lektionen.');
+  completion.hidden = elements;
+  $('progressContent').replaceChildren(metrics, completion,
     listSection('Offene Fehler', corrections.map(e => `${label(e)} – ${e.streak} von 2 richtig`), 'Keine offenen Fehler in dieser Auswahl.'),
     listSection('Geplante Wiederholungen', reviews.map(e => `${label(e)} – ${date(e.dueAt)}${e.dueAt <= Date.now() ? ' · jetzt fällig' : ''} · ${e.stage} von 7 Wiederholungen geschafft`), 'Keine geplanten Wiederholungen in dieser Auswahl.'),
-    listSection('Letzte abgeschlossene Runden', summary.rounds.map(r => `${date(r.at)} · ${r.practice ? 'Übung' : TOPICS[r.mode]} · ${poolLabel(r.pool)} · ${r.correct}/${r.total} richtig`), 'Noch keine abgeschlossenen Runden.'));
+    listSection('Letzte abgeschlossene Runden', summary.rounds.map(r => `${date(r.at)} · ${r.practice ? 'Übung' : r.mode === 'chemistry' ? LESSON_BY_ID.get(r.lessonId).title : TOPICS[r.mode]} · ${r.mode === 'chemistry' ? 'Lektion' : r.questions.some(isLesson) ? 'Gemischte Inhalte' : poolLabel(r.pool)} · ${r.correct}/${r.total} richtig`), 'Noch keine abgeschlossenen Runden.'));
   $('progressStorage').textContent = store.persistent ? 'Nur in diesem Browser gespeichert. Abdeckung zählt ausprobierte Fragen, nicht beherrschte Inhalte.' : 'Speichern ist nicht verfügbar. Diese Daten bleiben nur für die Sitzung erhalten.';
   $('practiceFromProgress').disabled = Boolean(active());
 }
@@ -318,16 +365,19 @@ $('restart').addEventListener('click', () => {
   stopTimer(); selected = null; transition = '';
   if (mode === 'correction') { startRound(); return; }
   if (game.practice) game = createPractice(game.questions, game.pool);
-  else game = createGame(mode, selectedPool(), Number($('count').value));
+  else game = mode === 'chemistry' ? createLessonGame(lessonId) : createGame(mode, selectedPool(), Number($('count').value));
   render(); focusQuestion();
 });
 $('retry').addEventListener('click', () => {
   stopTimer();
-  const refs = game.answers.filter(a => !a.correct).map(a => ({ topic: a.topic, number: a.number }));
+  const refs = game.answers.filter(a => !a.correct).map(questionRef);
   game = createPractice(refs, game.pool); selected = null; transition = ''; recordMessage = '';
   render(); focusQuestion();
 });
+$('nextLesson').addEventListener('click', () => openLesson(LESSONS[LESSONS.findIndex(l => l.id === lessonId) + 1].id));
+$('lessonOverview').addEventListener('click', showLessonOverview);
 $('newRound').addEventListener('click', () => {
+  if (mode === 'chemistry') { openLesson(lessonId); return; }
   if (mode === 'correction' && !store.selectReviews().length) { game = null; selected = null; render(); return; }
   startRound();
 });
@@ -365,6 +415,7 @@ $('elementImageDialog').addEventListener('close', () => {
 });
 $('openProgress').addEventListener('click', () => { stopTimer(); renderProgress(); $('progressDialog').showModal(); });
 $('closeProgress').addEventListener('click', () => $('progressDialog').close());
+$('progressScope').addEventListener('change', renderProgress);
 $('progressTopic').addEventListener('change', renderProgress);
 $('progressPool').addEventListener('change', renderProgress);
 $('practiceFromProgress').addEventListener('click', () => {

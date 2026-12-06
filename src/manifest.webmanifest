@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "ChemistryQuiz – Das Periodensystem entdecken",
+  "name": "ChemistryQuiz – Chemie entdecken",
   "short_name": "ChemistryQuiz",
-  "description": "Entdecke die Elemente und übe Namen, Symbole und Ordnungszahlen.",
+  "description": "Entdecke Elemente, Moleküle und Chemie im Alltag mit Lektionen, Quizfragen und Wiederholungen.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

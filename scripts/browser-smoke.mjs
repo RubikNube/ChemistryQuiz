@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { ELEMENTS } from '../src/elements.js';
 import { ELEMENT_IMAGES } from '../src/element-images.js';
 import { questionText } from '../src/game.js';
+import { LESSONS, LESSON_QUESTIONS } from '../src/lessons.js';
 
 const base = process.argv[2] || 'http://localhost:8000/';
 const debuggerUrl = process.argv[3] || 'http://127.0.0.1:9224';
@@ -395,7 +396,75 @@ try {
   await cdp('Page.reload'); await wait(`document.querySelectorAll('.element').length===118`);
   await click('[data-mode="symbol"]'); await click('#autoNext'); await click('#start'); await answer('symbol');
   assert.equal(await attempts(), saved + 1, 'quiz and saving work offline');
+  // Learn and persist all six lessons while offline, then review lesson and element mistakes together.
+  await click('[data-mode="chemistry"]');
+  assert.equal(await evaluate(`document.querySelectorAll('[data-lesson]').length`), 6);
+  async function answerLesson(correct = true) {
+    const id = await evaluate(`document.getElementById('questionBar').dataset.questionId`);
+    const data = LESSON_QUESTIONS.get(id); assert.ok(data, `Known lesson question: ${id}`);
+    assert.equal(await evaluate(`document.getElementById('lessonArea').hidden && document.getElementById('tableSection').hidden && document.getElementById('elementInfo').hidden`), true, 'explanations and element profiles hidden during checks');
+    const value = correct ? data.correct : data.options.find(o => o.id !== data.correct).id;
+    await click(`#choices [data-answer="${value}"]`);
+    assert.ok((await evaluate(`document.getElementById('feedback').textContent`)).includes(data.options.find(o => o.id === value).explanation));
+    assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true, 'lesson checks fit mobile width');
+    const before = await attempts(); await click(`#choices [data-answer="${value}"]`);
+    assert.equal(await attempts(), before, 'lesson double submission does not count');
+  }
+  for (const [index, lesson] of LESSONS.entries()) {
+    await click(`[data-lesson="${lesson.id}"]`);
+    assert.equal(await evaluate(`document.activeElement.id`), 'lessonHeading');
+    await wait(`[...document.querySelectorAll('#lessonArea img')].every(i => i.complete && i.naturalWidth > 0 && i.alt.length > 10)`);
+    assert.equal(await evaluate(`document.querySelectorAll('.lessonSection').length`), 3);
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true, 'lesson fits mobile width');
+    if (!index) {
+      await cdp('Page.captureScreenshot', { format: 'png' }).then(s => writeFile(join(tmpdir(), 'chemistryquiz-lesson-mobile.png'), Buffer.from(s.data, 'base64')));
+      await cdp('Page.reload'); await wait(`document.getElementById('resumeLesson')`);
+      assert.equal(await evaluate(`document.querySelector('[data-mode="chemistry"]').getAttribute('aria-pressed')`), 'true', 'reload opens lesson overview');
+      await click('#resumeLesson');
+      await evaluate(`document.getElementById('startLessonChecks').focus()`); await key('Enter');
+      await answerLesson(false);
+      await new Promise(resolve => setTimeout(resolve, 1800));
+      assert.equal(await evaluate(`document.getElementById('questionCount').textContent`), 'Frage 1 / 3', 'lesson explanations advance manually');
+      await cdp('Page.reload'); await wait(`document.getElementById('resumeLesson')`);
+      assert.equal(await evaluate(`JSON.parse(localStorage.getItem('chemistryQuiz:lessons')).entries.bausteine`), undefined, 'unfinished checks do not complete lesson');
+      await click('#resumeLesson');
+    }
+    await click('#startLessonChecks');
+    for (let i = 0; i < 3; i++) { await answerLesson(!(index === 0 && i === 0)); await click('#next'); }
+    assert.equal(await evaluate(`document.getElementById('resultTitle').textContent`), `${index ? 3 : 2} von 3 richtig`);
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('chemistryQuiz:lessons')).entries[${JSON.stringify(lesson.id)}].total`), 3);
+    assert.equal(await evaluate(`document.getElementById('recordMessage').textContent`), '', 'lessons have no personal records');
+    if (!index) {
+      await click('#mistakeList button');
+      assert.equal(await evaluate(`document.activeElement.closest('.lessonSection').id`), 'lesson-section-0', 'mistake links focus relevant explanation');
+      await click('#startLessonChecks');
+      for (let i = 0; i < 3; i++) { await answerLesson(i !== 0); await click('#next'); }
+      await click('#retry'); await answerLesson(); await click('#next');
+      assert.equal(await evaluate(`document.getElementById('resultTitle').textContent`), '1 von 1 richtig');
+    }
+    await click('#lessonOverview');
+  }
+  await click('#openProgress'); await choose('progressScope', 'lesson:bausteine');
+  assert.ok((await evaluate(`document.getElementById('progressContent').textContent`)).includes('3 von 3'));
+  assert.equal(await evaluate(`document.getElementById('progressPool').closest('label').hidden`), true);
+  await choose('progressScope', 'element');
+  assert.equal(await evaluate(`document.getElementById('progressPool').closest('label').hidden`), false);
+  await click('#closeProgress');
+  await click('[data-mode="symbol"]');
+  await evaluate(`document.getElementById('autoNext').checked=false`);
+  await click('#start'); await answer('symbol', false);
+  await click('[data-mode="correction"]'); await click('#start');
+  assert.equal(await evaluate(`document.getElementById('questionCount').textContent`), 'Frage 1 / 2');
+  for (let i = 0; i < 2; i++) {
+    const lesson = await evaluate(`Boolean(document.getElementById('questionBar').dataset.questionId)`);
+    if (lesson) await answerLesson(); else await answer('symbol');
+    await click('#next');
+  }
+  assert.equal(await evaluate(`document.getElementById('resultTitle').textContent`), '2 von 2 richtig');
+  await cdp('Page.reload'); await wait(`document.getElementById('resumeLesson')`);
+  assert.equal(await evaluate(`Object.keys(JSON.parse(localStorage.getItem('chemistryQuiz:lessons')).entries).length`), 6, 'lesson completion survives offline reload');
   await cdp('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   assert.deepEqual(exceptions, [], 'no browser exceptions'); assert.deepEqual(failures, [], 'no failed HTTP requests');
-  console.log('Browser smoke passed: all modes, practice, keyboard, mobile, persistence and offline reload.');
+  console.log('Browser smoke passed: all modes, six lessons, mixed reviews, keyboard, mobile, persistence and offline reload.');
 } catch (error) { console.error('Browser exceptions:', JSON.stringify(exceptions)); throw error; } finally { ws.close(); }

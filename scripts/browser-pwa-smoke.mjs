@@ -97,6 +97,7 @@ try {
     await cdp('Page.navigate', { url: `${base}?offline-test=1` });
     await ready();
     assert.equal(await evaluate(`localStorage.getItem('pwa-test-preserve')`), 'saved');
+    await click('[data-mode="learn"]');
     await click('.element[data-number="6"]');
     await wait(`!document.querySelector('#elementImage').hidden && document.querySelector('#elementImage').naturalWidth>0`);
     assert.equal(await evaluate(`document.querySelector('#elementImage').getAttribute('src')`), 'images/elements/6.webp');
@@ -115,6 +116,15 @@ try {
       assert.equal(await evaluate(`document.querySelector('#elementInfo').hidden`), false);
       assert.ok(await evaluate(`document.querySelector('#feedback').textContent.length > 0`));
     }
+    await click('[data-mode="chemistry"]');
+    await click('[data-lesson="wasser"]');
+    await wait(`[...document.querySelectorAll('#lessonArea img')].every(i => i.complete && i.naturalWidth > 0)`);
+    await click('#startLessonChecks');
+    for (let i = 0; i < 3; i++) {
+      await click('#choices [data-answer="0"]'); await click('#next');
+    }
+    assert.equal(await evaluate(`document.getElementById('resultTitle').textContent`), '3 von 3 richtig');
+    assert.equal(await evaluate(`JSON.parse(localStorage.getItem('chemistryQuiz:lessons')).entries.wasser.correct`), 3);
     const progress = await evaluate(`localStorage.getItem('chemistryQuiz:progress')`);
     assert.ok(progress);
     await cdp('Page.reload');

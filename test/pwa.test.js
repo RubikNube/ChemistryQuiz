@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import vm from 'node:vm';
 import { buildOfflineWorker } from '../scripts/build-pwa.mjs';
 import { ELEMENT_IMAGES } from '../src/element-images.js';
+import { DIAGRAMS } from '../src/lesson-view.js';
 
 test('offline bundle includes every local file, changes version with content and respects subpath scopes', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'chemistryquiz-pwa-'));
@@ -16,6 +17,7 @@ test('offline bundle includes every local file, changes version with content and
     for (const path of ['index.html', 'elements.js', 'storage.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'manifest.webmanifest']) assert.ok(first.paths.includes(path));
     assert.ok(!first.paths.includes('sw.js'));
     assert.ok(first.paths.includes('element-images.js'));
+    for (const path of ['lessons.js', 'lesson-view.js', 'questions.js', ...Object.keys(DIAGRAMS).map(id => `diagrams/${id}.svg`)]) assert.ok(first.paths.includes(path), path);
     for (const path of ['licenses/FAL-1.3.txt', 'licenses/GFDL-1.2.txt']) assert.ok(first.paths.includes(path));
     for (const image of Object.values(ELEMENT_IMAGES).filter(image => image.src)) assert.ok(first.paths.includes(image.src));
     assert.equal((await buildOfflineWorker(directory)).version, first.version);

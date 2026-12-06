@@ -1,5 +1,7 @@
 import { BY_NUMBER, POOLS, elementsInPool } from './elements.js';
 import { TOPICS, allowedCounts, score, shuffle } from './game.js';
+import { validQuestion, questionRef, questionKey as keyOf, refFromKey, isLesson } from './questions.js';
+import { LESSON_BY_ID, LESSON_QUESTIONS } from './lessons.js';
 
 export const REVIEW_INTERVALS = Object.freeze([1, 3, 7, 14, 30, 30, 30]);
 export const DAY = 86400000;
@@ -7,13 +9,6 @@ const integer = n => Number.isSafeInteger(n) && n >= 0;
 const timestamp = n => integer(n) && n <= 8640000000000000;
 const validTopic = topic => Object.hasOwn(TOPICS, topic);
 const validPool = pool => POOLS.some(p => p.id === pool);
-const validQuestion = q => q && validTopic(q.topic) && BY_NUMBER.has(q.number);
-const keyOf = q => `${q.topic}:${q.number}`;
-const validKey = key => {
-  const [topic, value] = key.split(':');
-  return validQuestion({ topic, number: Number(value) }) && key === `${topic}:${Number(value)}`;
-};
-
 // Storage is injectable for denied/quota-limited storage, corrupt-data tests and deterministic clocks.
 export function createLearningStore(provider = () => globalThis.localStorage, clock = Date.now) {
   let storage;
@@ -22,7 +17,7 @@ export function createLearningStore(provider = () => globalThis.localStorage, cl
   function read(name) {
     try {
       const value = JSON.parse(storage?.getItem(`chemistryQuiz:${name}`) ?? 'null');
-      return value?.version === 1 ? value : {};
+      return (value?.version === 1 || (['progress', 'mistakes'].includes(name) && value?.version === 2)) ? value : {};
     } catch (error) {
       if (!(error instanceof SyntaxError)) persistent = false;
       return {};
@@ -30,7 +25,7 @@ export function createLearningStore(provider = () => globalThis.localStorage, cl
   }
   function write(name, data) {
     if (!persistent) return false;
-    try { storage.setItem(`chemistryQuiz:${name}`, JSON.stringify({ version: 1, ...data })); return true; }
+    try { storage.setItem(`chemistryQuiz:${name}`, JSON.stringify({ version: ['progress', 'mistakes'].includes(name) ? 2 : 1, ...data })); return true; }
     catch { persistent = false; return false; }
   }
   const savedProgress = read('progress'), savedMistakes = read('mistakes'), savedRecords = read('records');
@@ -38,21 +33,21 @@ export function createLearningStore(provider = () => globalThis.localStorage, cl
   const isStats = e => e && integer(e.attempts) && integer(e.correct) && integer(e.practice)
     && e.correct <= e.attempts && e.practice <= e.attempts;
   for (const [key, value] of Object.entries(savedProgress.entries ?? {})) {
-    if (validKey(key) && isStats(value)) entries.set(key, { attempts: value.attempts, correct: value.correct, practice: value.practice });
+    if (refFromKey(key) && isStats(value)) entries.set(key, { attempts: value.attempts, correct: value.correct, practice: value.practice });
   }
   const validEvent = e => validQuestion(e) && typeof e.correct === 'boolean' && typeof e.practice === 'boolean' && timestamp(e.at);
-  let events = Array.isArray(savedProgress.events) ? savedProgress.events.filter(validEvent).slice(-100) : [];
-  const validRound = r => r && (validTopic(r.mode) || r.mode === 'correction') && validPool(r.pool)
+  let events = Array.isArray(savedProgress.events) ? savedProgress.events.filter(validEvent).slice(-100).map(e => ({ ...e, ...questionRef(e) })) : [];
+  const validRound = r => r && (validTopic(r.mode) || r.mode === 'correction' || (r.mode === 'chemistry' && LESSON_BY_ID.has(r.lessonId))) && validPool(r.pool)
     && timestamp(r.at) && integer(r.total) && r.total > 0 && integer(r.correct) && r.correct <= r.total
     && typeof r.practice === 'boolean' && Array.isArray(r.questions) && r.questions.length === r.total
     && r.questions.every(validQuestion);
-  let rounds = Array.isArray(savedProgress.rounds) ? savedProgress.rounds.filter(validRound).slice(-100) : [];
+  let rounds = Array.isArray(savedProgress.rounds) ? savedProgress.rounds.filter(validRound).slice(-100).map(r => ({ ...r, questions: r.questions.map(questionRef) })) : [];
   for (const e of Array.isArray(savedMistakes.entries) ? savedMistakes.entries : []) {
     if (!validQuestion(e)) continue;
     if (e.status === 'correction' && (e.streak === 0 || e.streak === 1)) {
-      mistakes.set(keyOf(e), { topic: e.topic, number: e.number, status: e.status, streak: e.streak });
+      mistakes.set(keyOf(e), { ...questionRef(e), status: e.status, streak: e.streak });
     } else if (e.status === 'review' && integer(e.stage) && e.stage < REVIEW_INTERVALS.length && timestamp(e.dueAt)) {
-      mistakes.set(keyOf(e), { topic: e.topic, number: e.number, status: e.status, stage: e.stage, dueAt: e.dueAt });
+      mistakes.set(keyOf(e), { ...questionRef(e), status: e.status, stage: e.stage, dueAt: e.dueAt });
     }
   }
   function validRecord(key, points) {
@@ -66,11 +61,41 @@ export function createLearningStore(provider = () => globalThis.localStorage, cl
   const answered = new WeakSet(), completed = new WeakSet();
   function saveProgress() { write('progress', { entries: Object.fromEntries(entries), events, rounds }); }
   function saveMistakes() { write('mistakes', { entries: [...mistakes.values()] }); }
+  const savedLessons = read('lessons');
+  const lessonEntries = new Map();
+  for (const [id, value] of Object.entries(savedLessons.entries ?? {})) {
+    const lesson = LESSON_BY_ID.get(id);
+    if (lesson && value && timestamp(value.completedAt) && integer(value.correct)
+      && value.total === lesson.questions.length && value.correct <= value.total) lessonEntries.set(id, { ...value });
+  }
+  let lastLessonId = LESSON_BY_ID.has(savedLessons.lastLessonId) ? savedLessons.lastLessonId : null;
+  function saveLessons() { write('lessons', { lastLessonId, entries: Object.fromEntries(lessonEntries) }); }
+  // Each key is migrated independently; interruption cannot cause duplicate counters.
+  if (savedProgress.version === 1) saveProgress();
+  if (savedMistakes.version === 1) saveMistakes();
   function matches(q, filter) {
-    return (!filter.topic || q.topic === filter.topic)
-      && (!filter.pool || POOLS.find(p => p.id === filter.pool)?.contains(BY_NUMBER.get(q.number)));
+    const lesson = isLesson(q);
+    if (filter.kind && filter.kind !== (lesson ? 'lesson' : 'element')) return false;
+    if (filter.lessonId && (!lesson || LESSON_QUESTIONS.get(q.questionId).lessonId !== filter.lessonId)) return false;
+    if (filter.topic && (lesson || q.topic !== filter.topic)) return false;
+    // Element pools do not exclude lessons in an all-content summary.
+    return lesson || !filter.pool || POOLS.find(p => p.id === filter.pool)?.contains(BY_NUMBER.get(q.number));
   }
   return {
+    get lessonState() { return { lastLessonId, entries: Object.fromEntries([...lessonEntries].map(([id, value]) => [id, { ...value }])) }; },
+    openLesson(id) {
+      if (!LESSON_BY_ID.has(id)) return false;
+      lastLessonId = id; saveLessons(); return true;
+    },
+    completeLesson(game) {
+      if (game?.mode !== 'chemistry' || game.practice || !LESSON_BY_ID.has(game.lessonId)) return false;
+      const lesson = LESSON_BY_ID.get(game.lessonId);
+      if (game.answers.length !== lesson.questions.length || game.questions.length !== lesson.questions.length
+        || !game.questions.every((q, i) => isLesson(q) && q.questionId === lesson.questions[i].id
+          && keyOf(game.answers[i]) === keyOf(q) && typeof game.answers[i].correct === 'boolean')) return false;
+      lessonEntries.set(game.lessonId, { completedAt: clock(), correct: score(game), total: lesson.questions.length });
+      saveLessons(); return true;
+    },
     get persistent() { return persistent; },
     get mistakes() { return [...mistakes.values()].map(e => ({ ...e })); },
     get openCount() { return [...mistakes.values()].filter(e => e.status === 'correction').length; },
@@ -84,7 +109,7 @@ export function createLearningStore(provider = () => globalThis.localStorage, cl
       return [...shuffle(values.filter(e => e.status === 'correction' && e.streak === 0), random),
         ...shuffle(values.filter(e => e.status === 'correction' && e.streak === 1), random),
         ...shuffle(values.filter(e => e.status === 'review' && e.dueAt <= clock()), random).sort((a, b) => a.dueAt - b.dueAt)]
-        .slice(0, 10).map(e => ({ topic: e.topic, number: e.number }));
+        .slice(0, 10).map(questionRef);
     },
     recordAnswer(answer, practice = false) {
       if (!validEvent({ ...answer, practice, at: clock() }) || answered.has(answer)) return null;
@@ -93,11 +118,11 @@ export function createLearningStore(provider = () => globalThis.localStorage, cl
       const stats = entries.get(key) ?? { attempts: 0, correct: 0, practice: 0 };
       stats.attempts++; stats.correct += Number(answer.correct); stats.practice += Number(practice);
       entries.set(key, stats);
-      events.push({ topic: answer.topic, number: answer.number, correct: answer.correct, practice, at: clock() });
+      events.push({ ...questionRef(answer), correct: answer.correct, practice, at: clock() });
       events = events.slice(-100);
       let transition = '';
       if (!answer.correct) {
-        mistakes.set(key, { topic: answer.topic, number: answer.number, status: 'correction', streak: 0 });
+        mistakes.set(key, { ...questionRef(answer), status: 'correction', streak: 0 });
         transition = 'Als Fehler gespeichert.';
       } else if (previous?.status === 'correction' && previous.streak === 0) {
         mistakes.set(key, { ...previous, streak: 1 });
@@ -108,7 +133,7 @@ export function createLearningStore(provider = () => globalThis.localStorage, cl
           mistakes.delete(key);
           transition = 'Alle sieben Wiederholungen geschafft!';
         } else {
-          mistakes.set(key, { topic: answer.topic, number: answer.number, status: 'review', stage, dueAt: clock() + REVIEW_INTERVALS[stage] * DAY });
+          mistakes.set(key, { ...questionRef(answer), status: 'review', stage, dueAt: clock() + REVIEW_INTERVALS[stage] * DAY });
           transition = `Richtig! Nächste Wiederholung in ${REVIEW_INTERVALS[stage]} ${REVIEW_INTERVALS[stage] === 1 ? 'Tag' : 'Tagen'}.`;
         }
       }
@@ -118,10 +143,10 @@ export function createLearningStore(provider = () => globalThis.localStorage, cl
     recordRound(game) {
       if (!game?.finished || game.answers.length !== game.questions.length || completed.has(game)) return null;
       completed.add(game);
-      rounds.push({ mode: game.mode, pool: game.pool, practice: game.practice, at: clock(), total: game.questions.length,
-        correct: score(game), questions: game.questions.map(q => ({ topic: q.topic, number: q.number })) });
+      rounds.push({ mode: game.mode, ...(game.lessonId ? { lessonId: game.lessonId } : {}), pool: game.pool, practice: game.practice, at: clock(), total: game.questions.length,
+        correct: score(game), questions: game.questions.map(questionRef) });
       rounds = rounds.slice(-100); saveProgress();
-      if (game.practice) return null;
+      if (game.practice || game.mode === 'chemistry') return null;
       const key = `${game.mode}:${game.pool}:${game.questions.length}`, points = score(game);
       if (!validRecord(key, points)) return null;
       const previous = records.get(key);
@@ -146,10 +171,11 @@ export function createLearningStore(provider = () => globalThis.localStorage, cl
     },
     summary(filter = {}) {
       const selected = [...entries].filter(([key]) => {
-        const [topic, number] = key.split(':'); return matches({ topic, number: Number(number) }, filter);
+        return matches(refFromKey(key), filter);
       }).map(([, value]) => value);
       const recent = events.filter(e => matches(e, filter));
-      const available = Object.keys(TOPICS).flatMap(topic => [...BY_NUMBER.keys()].map(number => ({ topic, number })))
+      const available = [...Object.keys(TOPICS).flatMap(topic => [...BY_NUMBER.keys()].map(number => ({ kind: 'element', topic, number }))),
+        ...[...LESSON_QUESTIONS.keys()].map(questionId => ({ kind: 'lesson', questionId }))]
         .filter(q => matches(q, filter)).length;
       return { attempts: selected.reduce((n, e) => n + e.attempts, 0), correct: selected.reduce((n, e) => n + e.correct, 0),
         practice: selected.reduce((n, e) => n + e.practice, 0), covered: selected.length, available,
